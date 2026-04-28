@@ -38,6 +38,21 @@ const lookAtTarget = new THREE.Vector3(0, 0.9, 0);
 let idleController;
 /** @type {string | null} */
 let mouthDriverName = null;
+/** 为 true 表示已卸载：await 加载结束后不得再访问 scene / rootGroup */
+let stageDisposed = false;
+
+function disposeVrmIfAny() {
+  if (!vrmInstance) {
+    return;
+  }
+  try {
+    vrmInstance.dispose?.();
+  } catch {
+    /* noop */
+  }
+  vrmInstance = undefined;
+  mouthDriverName = null;
+}
 
 /** VRM 嘴型预设优先级：aa 张嘴最明显 */
 const MOUTH_DRIVER_PRIORITY = ['aa', 'oh', 'ou', 'ee', 'ih'];
@@ -288,6 +303,9 @@ async function loadVRMAvatar() {
   if (!vrm) {
     throw new Error('未检测到 VRM 数据。');
   }
+  if (!vrm.scene) {
+    throw new Error('VRM 缺少 scene 根节点。');
+  }
 
   VRMUtils.rotateVRM0(vrm);
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
@@ -309,6 +327,8 @@ onMounted(async () => {
   if (!host) {
     return;
   }
+
+  stageDisposed = false;
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color('#f7f7f8');
@@ -333,10 +353,24 @@ onMounted(async () => {
   try {
     rootGroup = await loadVRMAvatar();
   } catch (error) {
-    mouthDriverName = null;
+    disposeVrmIfAny();
     rootGroup = buildPlaceholderAvatar();
     centerModel(rootGroup);
     stageHint.value = `VRM 加载失败，已使用占位模型：${error instanceof Error ? error.message : String(error)}`;
+  }
+
+  if (stageDisposed || !scene) {
+    disposeVrmIfAny();
+    rootGroup = undefined;
+    return;
+  }
+
+  if (!rootGroup) {
+    rootGroup = buildPlaceholderAvatar();
+    centerModel(rootGroup);
+    if (!stageHint.value) {
+      stageHint.value = '模型根节点无效，已使用占位模型。';
+    }
   }
 
   scene.add(rootGroup);
@@ -374,6 +408,8 @@ defineExpose({
 });
 
 onBeforeUnmount(() => {
+  stageDisposed = true;
+
   if (frameId) {
     cancelAnimationFrame(frameId);
   }
