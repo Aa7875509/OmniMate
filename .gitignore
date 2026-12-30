@@ -1,0 +1,14 @@
+node_modules
+dist
+.DS_Store
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data, models & logs
+logs/
+*.log
+*.omnimate
+models/

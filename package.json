@@ -1,0 +1,26 @@
+{
+  "name": "omni-mate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Omni Mate 桌面控制台底座",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "cross-env OMNI_DEV=1 concurrently -k -n vite,electron -c cyan,magenta \"vite --host 127.0.0.1 --port 5173 --strictPort\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "build": "vite build",
+    "start": "electron .",
+    "test": "node --test electron/*.test.js"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.4",
+    "concurrently": "^9.2.1",
+    "cross-env": "^7.0.3",
+    "electron": "^33.4.11",
+    "vite": "^6.3.5",
+    "vue": "^3.5.16",
+    "vue-router": "^4.5.1",
+    "wait-on": "^8.0.3"
+  },
+  "dependencies": {
+    "three": "^0.186.1"
+  }
+}
