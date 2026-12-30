@@ -1,104 +1,107 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
-import * as THREE from 'three'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import Mochi2DStage from '../components/Mochi2DStage.vue'
 
-const host = ref(null)
-let frame = 0
-let renderer = null
+const router = useRouter()
+const cornerHovered = ref(false)
+const confirmingQuit = ref(false)
 
-/**
- * 登录后的舞台。没有设置面板。
- */
-function mountStage() {
-  const root = host.value
-  if (!root) return () => {}
-  const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#120d12')
-  scene.fog = new THREE.Fog('#120d12', 6, 16)
-
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 40)
-  camera.position.set(0, 1.35, 4.2)
-
-  renderer = new THREE.WebGLRenderer({ antialias: true })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-  root.appendChild(renderer.domElement)
-
-  scene.add(new THREE.AmbientLight('#ffd7c2', 0.55))
-  const key = new THREE.SpotLight('#fff1e4', 8, 18, Math.PI / 5, 0.4)
-  key.position.set(1.6, 4.2, 2.4)
-  scene.add(key)
-  const rim = new THREE.DirectionalLight('#ff8aa0', 1.4)
-  rim.position.set(-2.4, 2.2, -1.6)
-  scene.add(rim)
-
-  const floor = new THREE.Mesh(
-    new THREE.CircleGeometry(3.2, 48),
-    new THREE.MeshStandardMaterial({ color: '#241820', roughness: 0.72, metalness: 0.08 })
-  )
-  floor.rotation.x = -Math.PI / 2
-  scene.add(floor)
-
-  const figure = new THREE.Group()
-  const skin = new THREE.MeshStandardMaterial({ color: '#f0c2ae', roughness: 0.45 })
-  const cloth = new THREE.MeshStandardMaterial({ color: '#c23b55', roughness: 0.4 })
-  const hairMat = new THREE.MeshStandardMaterial({ color: '#2a160f', roughness: 0.55 })
-
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.72, 8, 16), cloth)
-  body.position.y = 1.05
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 24), skin)
-  head.position.y = 1.78
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 24), hairMat)
-  hair.scale.set(1, 1.15, 1.05)
-  hair.position.set(0, 1.9, -0.02)
-  figure.add(body, head, hair)
-  scene.add(figure)
-
-  /**
-   * @returns {void}
-   */
-  function fit() {
-    const width = root.clientWidth || window.innerWidth
-    const height = root.clientHeight || window.innerHeight
-    camera.aspect = width / height
-    camera.updateProjectionMatrix()
-    renderer.setSize(width, height, false)
-  }
-
-  /**
-   * @param {number} now
-   */
-  function tick(now) {
-    const t = now * 0.001
-    figure.position.y = Math.sin(t * 1.4) * 0.03
-    figure.rotation.y = Math.sin(t * 0.35) * 0.18
-    renderer.render(scene, camera)
-    frame = requestAnimationFrame(tick)
-  }
-
-  fit()
-  window.addEventListener('resize', fit)
-  frame = requestAnimationFrame(tick)
-
-  return () => {
-    cancelAnimationFrame(frame)
-    window.removeEventListener('resize', fit)
-    renderer.dispose()
-    if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement)
-    renderer = null
+function setQuitBtnHit(hit) {
+  if (!cornerHovered.value && !confirmingQuit.value && hit) return
+  if (window.omni && typeof window.omni.setIgnoreMouseEvents === 'function') {
+    window.omni.setIgnoreMouseEvents(!hit)
   }
 }
 
-let teardown = () => {}
+watch(confirmingQuit, (open) => {
+  if (window.omni && typeof window.omni.setModalOpen === 'function') {
+    window.omni.setModalOpen(Boolean(open))
+  }
+})
 
-onMounted(() => {
-  teardown = mountStage()
+function requestQuit() {
+  confirmingQuit.value = true
+}
+
+function cancelQuit() {
+  confirmingQuit.value = false
+}
+
+async function confirmQuit() {
+  confirmingQuit.value = false
+  if (window.omni && typeof window.omni.quitApp === 'function') {
+    await window.omni.quitApp()
+  }
+}
+
+/**
+ * @param {KeyboardEvent} event
+ */
+function handleKeydown(event) {
+  if (event.key === 'Escape' && confirmingQuit.value) {
+    cancelQuit()
+  }
+}
+
+let offCornerHover = () => {}
+
+onMounted(async () => {
+  window.addEventListener('keydown', handleKeydown)
+  if (window.omni && typeof window.omni.onCornerHover === 'function') {
+    offCornerHover = window.omni.onCornerHover((hovered) => {
+      cornerHovered.value = hovered
+    })
+  }
+  if (window.omni && typeof window.omni.getBootstrapState === 'function') {
+    try {
+      const boot = await window.omni.getBootstrapState()
+      if (boot && boot.status === 'unadopted') {
+        await router.replace('/adopt')
+      }
+    } catch {
+      // ignore
+    }
+  }
 })
 
 onUnmounted(() => {
-  teardown()
+  offCornerHover()
+  window.removeEventListener('keydown', handleKeydown)
 })
 </script>
 
 <template>
-  <div ref="host" class="stage"></div>
+  <div class="stage">
+    <Mochi2DStage />
+
+    <div
+      class="quit-zone"
+      @mouseenter="cornerHovered = true"
+      @mouseleave="cornerHovered = false"
+    >
+      <button
+        type="button"
+        class="quit-trigger"
+        :class="{ visible: cornerHovered || confirmingQuit }"
+        aria-label="退出 Omni Mate"
+        title="退出"
+        @mouseenter="setQuitBtnHit(true)"
+        @mouseleave="setQuitBtnHit(false)"
+        @click="requestQuit"
+      >
+        ×
+      </button>
+    </div>
+
+    <div v-if="confirmingQuit" class="quit-dialog-mask" @click.self="cancelQuit">
+      <div class="quit-dialog" role="dialog" aria-modal="true" aria-label="确认退出">
+        <p class="quit-dialog-title">确定要退出 Omni Mate 吗？</p>
+        <div class="quit-dialog-actions">
+          <button type="button" class="quit-dialog-btn cancel" @click="cancelQuit">取消</button>
+          <button type="button" class="quit-dialog-btn confirm" @click="confirmQuit">确认退出</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>

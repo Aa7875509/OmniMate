@@ -1,6 +1,6 @@
 :root {
   color: #f6efe9;
-  background: #120d12;
+  background: transparent;
   font-family: "Avenir Next", "PingFang SC", "Noto Sans SC", sans-serif;
 }
 
@@ -15,7 +15,7 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #120d12;
+  background: transparent;
 }
 
 button,
@@ -24,82 +24,126 @@ input {
   color: inherit;
 }
 
-.login {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  background:
-    radial-gradient(900px 480px at 50% 18%, rgba(194, 59, 85, 0.28), transparent 60%),
-    #120d12;
-}
-
-.login form {
-  width: min(420px, calc(100% - 48px));
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.login h1 {
-  margin: 0 0 8px;
-  font-size: 40px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-}
-
-.login label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.login span {
-  color: #cbb8b0;
-  font-size: 13px;
-}
-
-.login input {
-  padding: 14px 16px;
-  border: 1px solid #4a3038;
-  border-radius: 14px;
-  background: rgba(18, 13, 18, 0.72);
-}
-
-.login button {
-  margin-top: 6px;
-  padding: 14px 16px;
-  border: 0;
-  border-radius: 999px;
-  background: #e7b089;
-  color: #2a140f;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.login button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.login .text {
-  background: transparent;
-  color: #e7b089;
-  font-weight: 500;
-}
-
-.login .error {
-  margin: 0;
-  color: #ffb1a8;
-}
-
 .stage {
+  position: relative;
   width: 100%;
   height: 100%;
+  background: transparent;
+  -webkit-app-region: no-drag;
 }
 
 .stage canvas {
   display: block;
   width: 100%;
   height: 100%;
+  background: transparent;
+}
+
+.quit-zone {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 96px;
+  height: 96px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 12px;
+  background: transparent;
+  pointer-events: none;
+  z-index: 10;
+  -webkit-app-region: no-drag;
+}
+
+.quit-trigger {
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  border-radius: 999px;
+  background: rgba(24, 18, 24, 0.82);
+  color: #f6efe9;
+  font-size: 18px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease, background 0.16s ease;
+  backdrop-filter: blur(8px);
+}
+
+.quit-trigger.visible {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.quit-trigger:hover {
+  background: rgba(194, 59, 85, 0.9);
+}
+
+.quit-dialog-mask {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 20;
+  -webkit-app-region: no-drag;
+}
+
+.quit-dialog {
+  width: min(260px, 100%);
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 16px;
+  background: rgba(22, 16, 22, 0.88);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.quit-dialog-title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  color: #f6efe9;
+}
+
+.quit-dialog-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.quit-dialog-btn {
+  flex: 1;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.quit-dialog-btn.cancel {
+  background: rgba(255, 255, 255, 0.14);
+  color: #f6efe9;
+}
+
+.quit-dialog-btn.cancel:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.quit-dialog-btn.confirm {
+  background: #d94c67;
+  color: #fff;
+}
+
+.quit-dialog-btn.confirm:hover {
+  background: #e55b75;
 }

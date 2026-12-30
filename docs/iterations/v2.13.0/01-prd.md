@@ -37,7 +37,7 @@
 
 - **In Scope（P0）**：领养向导、VRM 桌宠窗口与动态点击穿透、系统托盘与快捷键、本地语音对话闭环（PTT + VAD 半双工）、文字输入兜底框、表演协议校验与钳制、内容安全双道防线、短期记忆与 SQLite v1、本地模型管理（开发版目录加载 + SHA256 校验）、清理旧登录/后端代码。
 - **In Scope（P1）**：叫名字唤醒词（sherpa-onnx KWS）、耳机/AEC 场景下的语音插话打断、房间模式全窗口。
-- **Out of Scope**：长期向量记忆检索与 `.omnimate` 搬家包（`v2.14.0`）、后天性格养成引擎与成长日记（`v2.15.0`）、摄像头主动感知（`v2.16.0`）、模型在线自动下载器与正式安装包签名公证（收尾期）、多女儿、换装与外观长大、云端模型增强。
+- **Out of Scope**：长期向量记忆检索与 `.omnimate` 搬家包（`v2.14.0`）、后天性格养成引擎与成长日记（`v2.15.0`）、摄像头主动感知（`v2.16.0`）、模型在线自动下载器与正式安装包签名公证（收尾期）、多女儿、换装与外观长大、内置云端模型（主人自填 API 见 4.9）。
 
 ---
 
@@ -289,6 +289,18 @@ CREATE TABLE IF NOT EXISTS app_settings (
 | `omni-mate/src/session.js` | 删除，替换为本地 `daughterStore` 状态管理 |
 | `omni-mate/src/views/StageView.vue` | 重构为 `@pixiv/three-vrm` 桌宠舞台 + 气泡/悬浮按钮 |
 
+### 4.9 自定义大模型 API（D19）
+
+- **入口**：右键菜单「大模型设置...」，打开独立小窗。可选「本地模型」（默认）或「我的 API」。
+- **填写项**：API 地址、API Key、大模型名称。支持 OpenAI 兼容的 `/chat/completions` 流式接口。
+- **校验**：外网地址必须为 `https`；本机与局域网地址允许 `http` 且可不填 Key；更换服务地址后必须重新填写 Key，防止旧 Key 被发往别处；请求不跟随跳转。
+- **测试连接**：用当前表单发一次最短请求，返回耗时或人话错误（Key 不对、余额不足、找不到模型、限流、超时、连不上）。
+- **保存**：立即重启 AI 子进程生效。API 模式不加载、也不要求存在本地 LLM 文件；ASR / TTS 仍需本地模型。
+- **外发范围**：人设提示词、本轮文字与最近 10 轮对话（含此前本地模型的对话）。录音不外发，界面须明示。
+- **安全**：前置命中红线时不发请求；输出经同一套后置过滤。
+- **存储**：`<userData>/OmniMate/llm-settings.json`，Key 为 `safeStorage` 密文；不进搬家包。
+- **失败处理**：气泡显示原因，不静默改用本地模型。30 秒无数据或总计 90 秒即超时。
+
 ---
 
 ## 五、安全 IPC 白名单契约（`window.omni`）
@@ -312,6 +324,8 @@ CREATE TABLE IF NOT EXISTS app_settings (
 | 对话与语音 | `speech.reportFinished(turnId, idx)` | `(string, number) → void` | 通知某句音频播放结束 |
 | 记录与隐私 | `history.listRecent(limit)` | `(number) → ConversationRow[]` | 查看最近记录（上限 200） |
 | 记录与隐私 | `history.clearAll()` | `() → { ok }` | 清空对话流水（需二次确认） |
+| 大模型设置 | `getLlmSettings()` / `clearLlmKey()` | `() → { ok, settings: { provider, baseUrl, model, hasKey } }` | 仅设置小窗可调用，不返回 Key |
+| 大模型设置 | `saveLlmSettings(form)` / `testLlmConnection(form)` | `({ provider, baseUrl, model, apiKey }) → { ok, settings? / latencyMs?, message? }` | 仅设置小窗可调用 |
 | 事件推送 | `on('state:change', cb)` | `{ state, generation, aiStatus, reason? }` | 状态机同步 |
 | 事件推送 | `on('transcript:update', cb)` | `{ turnId, text, final }` | 语音识别实时字幕 |
 | 事件推送 | `on('speech:play', cb)` | `{ turnId, generation, idx, text, audioBytes, sampleRate, emotion, intensity, motion, gaze }` | 逐句音频与表演指令 |
@@ -368,6 +382,8 @@ CREATE TABLE IF NOT EXISTS app_settings (
 | AC-16 | 子进程崩溃自恢复 | 应用处于 Idle | 手动结束 `utilityProcess` 进程 | 界面不卡死、不丢 SQLite 数据，提示「走神了一下正在缓过来」并自动拉起子进程 |
 | AC-17 | 数据清空与托盘退出 | 存在历史对话 | 在设置中确认清空历史 / 从托盘退出 | 清空后 `conversations` 为空且立即生效；退出时无残留 `utilityProcess` 或孤儿进程 |
 | AC-18 | 安全隔离与构建 | 仓库本地环境 | 运行 `cd omni-mate && npm test && npm run build` | 所有主进程单测通过且 Vite 构建成功；检查渲染进程无 `nodeIntegration`、无硬编码密钥 |
+| AC-19 | 自定义大模型 | 选择「我的 API」并填好三项 | 测试连接并保存后聊天 | 由该接口回答，声音、表情正常；磁盘无明文 Key；命中红线的输入不发出请求；切回本地后恢复本地模型 |
+| AC-20 | 自定义大模型异常 | Key 错误或断网 | 发送消息 | 气泡说明原因，不卡在思考状态，可继续发下一句 |
 
 ---
 
@@ -379,7 +395,7 @@ CREATE TABLE IF NOT EXISTS app_settings (
 | --- | --- | --- |
 | `v2.14.0` | 本地长记忆与 `.omnimate` 搬家 | `daughterId` 目录隔离、`schema_version` 版本迁移机制、`conversations` 完整流水、SQLite Backup API 快照规范（详见基线文档第 5 节） |
 | `v2.15.0` | 后天养成性格与成长日记 | `profile.json` 中 `stage` 字段、提示词组装函数预留 `traitPromptBlock` 注入槽位、表演协议与表情/动作枚举已按完整情绪集定义 |
-| `v2.16.0` | 摄像头主动陪伴 | `utilityProcess` 消息总线预留 `perception.*` 事件类型；托盘/设置结构预留「隐私与摄像头（默认关）」分组位 |
+| `v2.16.0` | 视觉陪伴（摄像头 + 屏幕） | `utilityProcess` 消息总线预留 `perception.*` 事件类型；托盘/设置结构预留「隐私与感知（摄像头、屏幕，默认关）」分组位 |
 
 ---
 
