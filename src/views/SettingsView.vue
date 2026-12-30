@@ -26,6 +26,12 @@ const confirmingClear = ref(false)
 const clearing = ref(false)
 const clearTip = ref('')
 
+const modelVerification = ref(null)
+const openSourceNotices = ref([])
+const checkingModels = ref(false)
+const modelActionTip = ref('')
+const modelActionError = ref(false)
+
 let unsubscribers = []
 let disposed = false
 
@@ -81,7 +87,81 @@ async function loadBootstrap() {
   if (boot.keyringMode) keyringMode.value = boot.keyringMode
   if (boot.bossKeyLabel) bossKeyLabel.value = boot.bossKeyLabel
   if (boot.defaultHotkey && !formHotkey.value) formHotkey.value = boot.defaultHotkey
+  if (boot.modelVerification) modelVerification.value = boot.modelVerification
+  if (Array.isArray(boot.openSourceNotices)) openSourceNotices.value = boot.openSourceNotices
 }
+
+async function loadModelVerification() {
+  if (!window.omni || typeof window.omni.getModelVerification !== 'function') return
+  const res = await window.omni.getModelVerification()
+  if (disposed || !res || !res.verification) return
+  modelVerification.value = res.verification
+  if (Array.isArray(res.verification.openSourceNotices) && res.verification.openSourceNotices.length > 0) {
+    openSourceNotices.value = res.verification.openSourceNotices
+  }
+}
+
+async function handleSelectModelDir() {
+  if (checkingModels.value || !window.omni || typeof window.omni.selectModelDirectory !== 'function') return
+  checkingModels.value = true
+  modelActionTip.value = ''
+  modelActionError.value = false
+  try {
+    const res = await window.omni.selectModelDirectory()
+    if (disposed || !res || res.canceled) return
+    if (res.verification) modelVerification.value = res.verification
+    modelActionTip.value = res.verification && res.verification.ok
+      ? '目录已更新且校验通过。'
+      : '目录已更新，但仍有文件缺失或未通过校验。'
+    modelActionError.value = !(res.verification && res.verification.ok)
+  } finally {
+    checkingModels.value = false
+  }
+}
+
+async function handleForceRecheckModels() {
+  if (checkingModels.value || !window.omni || typeof window.omni.recheckModels !== 'function') return
+  checkingModels.value = true
+  modelActionTip.value = ''
+  modelActionError.value = false
+  try {
+    const res = await window.omni.recheckModels({ force: true })
+    if (disposed || !res || !res.verification) return
+    modelVerification.value = res.verification
+    modelActionTip.value = res.verification.ok
+      ? '已完成全量 SHA256 重算，全部通过！'
+      : '检测到缺失或未通过校验的文件，请检查列表。'
+    modelActionError.value = !res.verification.ok
+  } finally {
+    checkingModels.value = false
+  }
+}
+
+async function handleResetModelDir() {
+  if (checkingModels.value || !window.omni || typeof window.omni.resetModelDirectory !== 'function') return
+  checkingModels.value = true
+  modelActionTip.value = ''
+  modelActionError.value = false
+  try {
+    const res = await window.omni.resetModelDirectory()
+    if (!disposed && res && res.verification) {
+      modelVerification.value = res.verification
+      modelActionTip.value = res.verification.ok
+        ? '已恢复默认模型目录并通过校验。'
+        : '已恢复默认目录，请补齐缺失项。'
+      modelActionError.value = !res.verification.ok
+    }
+  } finally {
+    checkingModels.value = false
+  }
+}
+
+const highlightedNotices = computed(() => openSourceNotices.value.filter((n) => n && n.highlight))
+const otherNotices = computed(() => openSourceNotices.value.filter((n) => n && !n.highlight))
+const verifiedAtText = computed(() => {
+  if (!modelVerification.value || !modelVerification.value.checkedAt) return '—'
+  return formatTime(modelVerification.value.checkedAt)
+})
 
 async function loadHistory() {
   if (!window.omni || typeof window.omni.listRecentHistory !== 'function') return
@@ -128,8 +208,11 @@ async function handleSaveProfile() {
 function switchTab(tab) {
   activeTab.value = tab
   clearTip.value = ''
+  modelActionTip.value = ''
   if (tab === 'history') {
     void loadHistory()
+  } else if (tab === 'about') {
+    void loadModelVerification()
   }
 }
 
@@ -172,6 +255,17 @@ onMounted(async () => {
       })
     )
   }
+  if (typeof window.omni.onModelVerification === 'function') {
+    unsubscribers.push(
+      window.omni.onModelVerification((payload) => {
+        if (!payload) return
+        modelVerification.value = payload
+        if (Array.isArray(payload.openSourceNotices) && payload.openSourceNotices.length > 0) {
+          openSourceNotices.value = payload.openSourceNotices
+        }
+      })
+    )
+  }
 })
 
 onUnmounted(() => {
@@ -205,6 +299,16 @@ onUnmounted(() => {
         @click="switchTab('history')"
       >
         聊天记录（{{ historyTotal }}）
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        :class="{ active: activeTab === 'about' }"
+        :aria-selected="activeTab === 'about'"
+        @click="switchTab('about')"
+      >
+        模型与关于
       </button>
     </nav>
 
@@ -273,7 +377,7 @@ onUnmounted(() => {
       </form>
     </main>
 
-    <main v-else class="panel history-panel">
+    <main v-else-if="activeTab === 'history'" class="panel history-panel">
       <div class="history-toolbar">
         <span class="history-note">仅展示最近 200 条加密保存的对话</span>
         <div class="toolbar-actions">
@@ -310,6 +414,83 @@ onUnmounted(() => {
           <p class="item-text">{{ item.content }}</p>
         </li>
       </ul>
+    </main>
+
+    <main v-else class="panel about-panel">
+      <section class="form-card">
+        <div class="section-head">
+          <h2>本地模型完整性</h2>
+          <span class="status-pill" :class="{ ok: modelVerification && modelVerification.ok, bad: modelVerification && !modelVerification.ok }">
+            {{ !modelVerification ? '检测中' : modelVerification.ok ? '全部校验通过' : '存在缺失或损坏' }}
+          </span>
+        </div>
+        <p class="about-meta">
+          目录：<code>{{ modelVerification ? modelVerification.modelDir : '—' }}</code>
+        </p>
+        <p class="about-meta">
+          档位：{{ modelSummary }} · 上次校验：{{ verifiedAtText }}
+        </p>
+
+        <ul v-if="modelVerification && Array.isArray(modelVerification.items)" class="model-mini-list">
+          <li v-for="item in modelVerification.items" :key="item.key + ':' + item.relativePath" class="model-mini-item">
+            <span class="mini-name">{{ item.displayName }}</span>
+            <span class="mini-size">{{ item.expectedSizeLabel }}</span>
+            <span class="badge" :class="{ emotion: item.status === 'ok', block: item.status === 'corrupted', warn: item.status === 'missing' }">
+              {{
+                !item.required && item.status !== 'ok'
+                  ? '外部 API'
+                  : item.status === 'ok'
+                    ? (item.fromCache ? '通过(缓存)' : '通过(实算)')
+                    : item.status === 'corrupted'
+                      ? '损坏'
+                      : '缺失'
+              }}
+            </span>
+          </li>
+        </ul>
+
+        <p v-if="modelActionTip" class="msg" :class="modelActionError ? 'error' : 'success'">{{ modelActionTip }}</p>
+
+        <div class="toolbar-actions wrap">
+          <button type="button" class="btn-secondary" :disabled="checkingModels" @click="handleSelectModelDir">
+            选择模型文件夹
+          </button>
+          <button type="button" class="btn-primary" :disabled="checkingModels" @click="handleForceRecheckModels">
+            {{ checkingModels ? '校验中…' : '强制重新校验' }}
+          </button>
+          <button
+            v-if="modelVerification && modelVerification.customModelDir"
+            type="button"
+            class="btn-secondary"
+            :disabled="checkingModels"
+            @click="handleResetModelDir"
+          >
+            恢复默认目录
+          </button>
+        </div>
+      </section>
+
+      <section class="form-card">
+        <h2 class="section-title">开源许可证与模型署名</h2>
+
+        <div v-for="notice in highlightedNotices" :key="notice.name" class="attribution-card">
+          <strong>{{ notice.attribution }}</strong>
+          <p class="attr-license">许可证：{{ notice.license }}</p>
+          <p class="attr-note">{{ notice.note }}</p>
+          <p class="attr-url">协议地址：<code>{{ notice.licenseUrl }}</code></p>
+        </div>
+
+        <ul class="notice-list">
+          <li v-for="notice in otherNotices" :key="notice.name" class="notice-item">
+            <div class="notice-top">
+              <strong>{{ notice.name }}</strong>
+              <span class="badge">{{ notice.license }}</span>
+            </div>
+            <p class="notice-sub">{{ notice.attribution }} · {{ notice.note }}</p>
+            <p class="notice-url"><code>{{ notice.licenseUrl }}</code></p>
+          </li>
+        </ul>
+      </section>
     </main>
 
     <div v-if="confirmingClear" class="modal-mask" @click.self="confirmingClear = false">
@@ -492,6 +673,140 @@ onUnmounted(() => {
   font-size: 11px;
   font-weight: 400;
   color: rgba(94, 68, 71, 0.58);
+}
+
+.about-panel {
+  gap: 12px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.section-head h2,
+.section-title {
+  margin: 0;
+  font-size: 14px;
+  color: #5e4447;
+}
+
+.status-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(94, 68, 71, 0.08);
+  color: rgba(94, 68, 71, 0.72);
+}
+
+.status-pill.ok {
+  background: rgba(63, 138, 95, 0.14);
+  color: #2f704a;
+}
+
+.status-pill.bad {
+  background: rgba(217, 76, 103, 0.14);
+  color: #b4344e;
+}
+
+.about-meta {
+  margin: 0;
+  font-size: 11.5px;
+  color: rgba(94, 68, 71, 0.72);
+  word-break: break-all;
+}
+
+.about-meta code,
+.attr-url code,
+.notice-url code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  background: rgba(94, 68, 71, 0.06);
+  padding: 1px 4px;
+  border-radius: 5px;
+}
+
+.model-mini-list,
+.notice-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.model-mini-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #fffcfa;
+  border: 1px solid rgba(255, 183, 197, 0.35);
+}
+
+.mini-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-size {
+  font-size: 11px;
+  color: rgba(94, 68, 71, 0.62);
+}
+
+.toolbar-actions.wrap {
+  flex-wrap: wrap;
+}
+
+.attribution-card {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: #fff3f6;
+  border: 1.5px solid rgba(242, 121, 153, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.attribution-card strong {
+  font-size: 12.5px;
+  color: #9e3d56;
+}
+
+.attr-license,
+.attr-note,
+.attr-url,
+.notice-sub,
+.notice-url {
+  margin: 0;
+  font-size: 11px;
+  color: rgba(94, 68, 71, 0.74);
+  word-break: break-all;
+}
+
+.notice-item {
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: #fffcfa;
+  border: 1px solid rgba(255, 183, 197, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.notice-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
 }
 
 .history-panel {

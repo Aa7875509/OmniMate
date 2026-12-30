@@ -373,6 +373,15 @@ onUnmounted(() => {
           </div>
         </div>
 
+        <button
+          v-if="aiInfo.status === 'missing-models'"
+          type="button"
+          class="btn-soft"
+          @click="router.replace('/models')"
+        >
+          查看缺失模型与选择目录
+        </button>
+
         <footer class="adopt-footer single">
           <button type="button" class="btn-primary" @click="goToStep2">开始领养</button>
         </footer>

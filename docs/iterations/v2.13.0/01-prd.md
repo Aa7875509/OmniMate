@@ -352,7 +352,7 @@ CREATE TABLE IF NOT EXISTS app_settings (
 | --- | --- | --- | --- |
 | **G1 形象** | `@pixiv/three-vrm` 在透明 Electron 窗口渲染 VRM 1.0 | 帧率达标、口型/表情/SpringBone 正常、点击穿透准确 | 降 SpringBone/像素比；仍不行评估 Live2D 2D 备选 |
 | **G2 听** | sherpa-onnx（SenseVoice-Small / Paraformer / Whisper-small） | 100 句真实中文录音 CER ≤ 8%，CPU RTF ≤ 0.2 | 选最优；仍不达标则默认 PTT 并注明 VAD 试验态 |
-| **G3 说** | sherpa-onnx（**Kokoro-82M v1.1-zh** / **MeloTTS 中文** / 备选 CosyVoice2-0.5B） | 5 人主观软萌度 ≥ 3.8/5，首句合成 ≤ 600ms，许可证复核为可商用 | 调音高/语速；仍不达标则提前启动授权配音微调 |
+| **G3 说** | sherpa-onnx（**Kokoro-82M v1.1-zh** / **MeloTTS 中文** / 备选 CosyVoice2-0.5B） | 5 人主观软萌度 ≥ 3.8/5，首句合成 P95 ≤ 800ms（原 600ms，2026-12-30 主人同意放宽），许可证复核为可商用 | 调音高/语速；仍不达标则提前启动授权配音微调 |
 | **G4 大脑** | `node-llama-cpp`（Qwen3-4B / 1.7B Q4） | 200 轮中文陪伴测试 JSON 合法率 ≥ 98%、首 token ≤ 1s、≥ 15 tok/s、不崩人设 | 收紧 grammar/提示词或切分档 |
 | **G6 并发与原生模块** | 全模块同时运行 + SQLite 加密库与原生 ABI 兼容 | 资源不超预算、推理不卡渲染、`utilityProcess` 崩溃可自恢复 | 启用标准 `better-sqlite3` + 字段加密兜底；模型按需卸载 |
 

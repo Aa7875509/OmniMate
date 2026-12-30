@@ -13,6 +13,11 @@ const SETTINGS_WINDOW_SIZE = {
   height: 600
 }
 
+const MODEL_MISSING_WINDOW_SIZE = {
+  width: 560,
+  height: 620
+}
+
 const DEFAULT_MARGIN = 20
 
 /**
@@ -125,6 +130,7 @@ module.exports = {
   DEFAULT_WINDOW_SIZE,
   ADOPT_WINDOW_SIZE,
   SETTINGS_WINDOW_SIZE,
+  MODEL_MISSING_WINDOW_SIZE,
   DEFAULT_MARGIN,
   getCenteredBounds,
   getBottomRightBounds,

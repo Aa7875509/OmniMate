@@ -3,6 +3,7 @@ const {
   BrowserWindow,
   Menu,
   Tray,
+  dialog,
   globalShortcut,
   ipcMain,
   nativeImage,
@@ -17,6 +18,8 @@ const { AiBridge } = require('./aiBridge')
 const { createClickThroughController } = require('./clickThrough')
 const { createLlmSettingsStore } = require('./llmSettings')
 const { createLlmSettingsWindow } = require('./llmSettingsWindow')
+const { resolveModelPaths } = require('./modelConfig')
+const { createModelStateStore, loadModelsManifest, verifyLocalModels } = require('./modelManifest')
 const { BOSS_KEY_ACCELERATOR, createPttController, normalizeAccelerator } = require('./pttController')
 const { isAllowedNavigationUrl } = require('./security')
 const { loadOrCreateMasterKey } = require('./storage/crypto')
@@ -25,6 +28,7 @@ const { openMemoryDb } = require('./storage/memoryDb')
 const { createTrayManager } = require('./trayManager')
 const {
   ADOPT_WINDOW_SIZE,
+  MODEL_MISSING_WINDOW_SIZE,
   SETTINGS_WINDOW_SIZE,
   computeDraggedBounds,
   getBottomRightBounds,
@@ -66,6 +70,16 @@ let clickThrough = null
 let pttController = null
 /** @type {ReturnType<typeof createTrayManager> | null} */
 let trayManager = null
+/** @type {ReturnType<typeof createLlmSettingsStore> | null} */
+let llmStore = null
+/** @type {object | null} */
+let modelsManifest = null
+/** @type {ReturnType<typeof createModelStateStore> | null} */
+let modelStateStore = null
+/** @type {object | null} */
+let lastModelVerification = null
+let inModelMissingMode = false
+let currentMainRoute = '/'
 let petVisible = true
 let shortcutStatus = {
   bossKeyRegistered: false,
@@ -94,11 +108,77 @@ function broadcast(channel, payload) {
 
 function loadRoute(win, hashPath = '/') {
   const cleanHash = hashPath.startsWith('/') ? hashPath : `/${hashPath}`
+  if (win === mainWin) {
+    currentMainRoute = cleanHash
+  }
   if (isDev) {
     win.loadURL(`http://127.0.0.1:5173/#${cleanHash}`)
   } else {
     win.loadFile(path.join(__dirname, '../dist/index.html'), { hash: cleanHash })
   }
+}
+
+async function runModelVerification({ forceRecheck = false } = {}) {
+  if (!modelsManifest || !modelStateStore) return null
+  const llmConfig = llmStore ? llmStore.getRuntime() : { provider: 'local' }
+  const requireLocalLlm = llmConfig.provider !== 'api'
+  const state = modelStateStore.load()
+  const res = await verifyLocalModels({
+    repoRoot: path.resolve(__dirname, '..'),
+    userDataDir: app.getPath('userData'),
+    customDir: state.customModelDir,
+    requireLocalLlm,
+    forceRecheck,
+    stateStore: modelStateStore,
+    manifest: modelsManifest,
+  })
+  if (memoryDb && activeProfile) {
+    memoryDb.setSetting('models.customDir', res.customModelDir)
+    memoryDb.setSetting('models.lastVerifiedAt', res.checkedAt)
+  }
+  lastModelVerification = res
+  broadcast('models:verification', res)
+  return res
+}
+
+function switchMainWindowToModelsMode() {
+  if (!mainWin || mainWin.isDestroyed()) return
+  inModelMissingMode = true
+  const { workArea } = screen.getPrimaryDisplay()
+  const bounds = getCenteredBounds(workArea, MODEL_MISSING_WINDOW_SIZE)
+  mainWin.setAlwaysOnTop(false)
+  mainWin.setResizable(true)
+  mainWin.setBounds(bounds)
+  mainWin.setResizable(false)
+  if (clickThrough) clickThrough.setModalOpen(true)
+  if (currentMainRoute !== '/models') {
+    loadRoute(mainWin, '/models')
+  }
+  if (!mainWin.isVisible()) {
+    mainWin.show()
+    petVisible = true
+  }
+  refreshTray()
+}
+
+function leaveModelsModeIfNeeded() {
+  if (!inModelMissingMode) return
+  inModelMissingMode = false
+  if (clickThrough) clickThrough.setModalOpen(false)
+  if (!mainWin || mainWin.isDestroyed()) return
+  if (activeProfile) {
+    switchMainWindowToPetMode()
+    loadRoute(mainWin, '/')
+  } else {
+    const { workArea } = screen.getPrimaryDisplay()
+    const adoptBounds = getCenteredBounds(workArea, ADOPT_WINDOW_SIZE)
+    mainWin.setAlwaysOnTop(false)
+    mainWin.setResizable(true)
+    mainWin.setBounds(adoptBounds)
+    mainWin.setResizable(false)
+    loadRoute(mainWin, '/adopt')
+  }
+  refreshTray()
 }
 
 function openActiveMemoryDb(profile) {
@@ -296,11 +376,14 @@ function switchMainWindowToPetMode() {
   refreshTray()
 }
 
-function createWindow({ adopted }) {
+function createWindow({ adopted, modelsOk = true }) {
   const { workArea } = screen.getPrimaryDisplay()
-  const bounds = adopted
-    ? getPetInitialBounds()
-    : getCenteredBounds(workArea, ADOPT_WINDOW_SIZE)
+  inModelMissingMode = !modelsOk
+  const bounds = !modelsOk
+    ? getCenteredBounds(workArea, MODEL_MISSING_WINDOW_SIZE)
+    : adopted
+      ? getPetInitialBounds()
+      : getCenteredBounds(workArea, ADOPT_WINDOW_SIZE)
 
   const win = new BrowserWindow({
     x: bounds.x,
@@ -311,7 +394,7 @@ function createWindow({ adopted }) {
     transparent: true,
     hasShadow: false,
     resizable: false,
-    alwaysOnTop: Boolean(adopted),
+    alwaysOnTop: Boolean(adopted && modelsOk),
     fullscreen: false,
     autoHideMenuBar: true,
     title: 'Omni Mate',
@@ -326,11 +409,12 @@ function createWindow({ adopted }) {
   })
 
   mainWin = win
-  if (adopted) {
+  if (adopted && modelsOk) {
     applyPetWindowBehavior(win)
   }
   if (clickThrough) {
     clickThrough.setAdopted(Boolean(adopted))
+    clickThrough.setModalOpen(!modelsOk)
     clickThrough.forceSync()
   }
 
@@ -339,20 +423,54 @@ function createWindow({ adopted }) {
     if (!isAllowedNavigationUrl(url, isDev)) event.preventDefault()
   })
 
-  loadRoute(win, adopted ? '/' : '/adopt')
+  loadRoute(win, !modelsOk ? '/models' : adopted ? '/' : '/adopt')
 
   let lastCornerHover = false
-  const hoverTimer = setInterval(() => {
-    if (win.isDestroyed()) return
-    const hovered = isPointInTopRightZone(screen.getCursorScreenPoint(), win.getBounds())
-    if (hovered !== lastCornerHover) {
-      lastCornerHover = hovered
-      win.webContents.send('ui:corner-hover', hovered)
+  let hoverTimer = null
+
+  function stopHoverPolling() {
+    if (hoverTimer) {
+      clearInterval(hoverTimer)
+      hoverTimer = null
     }
-  }, 80)
+    if (lastCornerHover) {
+      lastCornerHover = false
+      if (!win.isDestroyed()) {
+        win.webContents.send('ui:corner-hover', false)
+      }
+    }
+  }
+
+  function startHoverPolling() {
+    if (hoverTimer || win.isDestroyed() || !win.isVisible()) return
+    hoverTimer = setInterval(() => {
+      if (win.isDestroyed() || !win.isVisible()) {
+        stopHoverPolling()
+        return
+      }
+      if (!activeProfile || inModelMissingMode) {
+        if (lastCornerHover) {
+          lastCornerHover = false
+          win.webContents.send('ui:corner-hover', false)
+        }
+        return
+      }
+      const hovered = isPointInTopRightZone(screen.getCursorScreenPoint(), win.getBounds())
+      if (hovered !== lastCornerHover) {
+        lastCornerHover = hovered
+        win.webContents.send('ui:corner-hover', hovered)
+      }
+    }, 140)
+  }
+
+  win.on('show', startHoverPolling)
+  win.on('restore', startHoverPolling)
+  win.on('hide', stopHoverPolling)
+  win.on('minimize', stopHoverPolling)
+  startHoverPolling()
 
   win.on('closed', () => {
-    clearInterval(hoverTimer)
+    stopHoverPolling()
     dragState = null
     if (mainWin === win) mainWin = null
     if (llmSettingsWindow) llmSettingsWindow.close()
@@ -439,6 +557,9 @@ function registerIpc() {
       shortcuts: shortcutStatus,
       bossKey: BOSS_KEY_ACCELERATOR,
       bossKeyLabel: BOSS_KEY_LABEL,
+      modelsOk: lastModelVerification ? Boolean(lastModelVerification.ok) : !inModelMissingMode,
+      modelVerification: lastModelVerification,
+      openSourceNotices: modelsManifest && Array.isArray(modelsManifest.openSourceNotices) ? modelsManifest.openSourceNotices : [],
     }
   })
 
@@ -465,6 +586,7 @@ function registerIpc() {
     }
 
     switchMainWindowToPetMode()
+    currentMainRoute = '/'
     broadcast('daughter:updated', activeProfile)
 
     if (aiBridge && activeProfile.inputMode !== 'muted') {
@@ -532,6 +654,68 @@ function registerIpc() {
 
   ipcMain.handle('window:open-settings', () => {
     return openSettingsWindow()
+  })
+
+  ipcMain.handle('window:open-llm-settings', () => {
+    if (llmSettingsWindow) llmSettingsWindow.open()
+    return { ok: true }
+  })
+
+  ipcMain.handle('models:get-verification', async () => {
+    if (lastModelVerification) {
+      return { ok: true, verification: lastModelVerification }
+    }
+    const res = await runModelVerification({ forceRecheck: false })
+    return { ok: true, verification: res }
+  })
+
+  ipcMain.handle('models:select-directory', async () => {
+    if (!modelStateStore) return { ok: false, message: '模型状态存储未初始化' }
+    const parentWin =
+      (settingsWin && !settingsWin.isDestroyed() && settingsWin.isFocused() && settingsWin) ||
+      (mainWin && !mainWin.isDestroyed() ? mainWin : undefined)
+    const picked = await dialog.showOpenDialog(parentWin, {
+      title: '选择 Omni Mate 本地模型文件夹',
+      properties: ['openDirectory'],
+    })
+    if (picked.canceled || !picked.filePaths || picked.filePaths.length === 0) {
+      return { ok: false, canceled: true }
+    }
+    modelStateStore.setCustomModelDir(picked.filePaths[0])
+    const verification = await runModelVerification({ forceRecheck: false })
+    if (verification && verification.ok) {
+      leaveModelsModeIfNeeded()
+      if (aiBridge) aiBridge.reload()
+    } else {
+      switchMainWindowToModelsMode()
+    }
+    return { ok: true, verification }
+  })
+
+  ipcMain.handle('models:recheck', async (_event, opts = {}) => {
+    const verification = await runModelVerification({ forceRecheck: Boolean(opts && opts.force) })
+    if (verification && verification.ok) {
+      leaveModelsModeIfNeeded()
+      if (aiBridge && aiBridge.getStatus().status === 'missing-models') {
+        aiBridge.reload()
+      }
+    } else {
+      switchMainWindowToModelsMode()
+    }
+    return { ok: true, verification }
+  })
+
+  ipcMain.handle('models:reset-directory', async () => {
+    if (!modelStateStore) return { ok: false, message: '模型状态存储未初始化' }
+    modelStateStore.setCustomModelDir(null)
+    const verification = await runModelVerification({ forceRecheck: false })
+    if (verification && verification.ok) {
+      leaveModelsModeIfNeeded()
+      if (aiBridge) aiBridge.reload()
+    } else {
+      switchMainWindowToModelsMode()
+    }
+    return { ok: true, verification }
   })
 
   ipcMain.on('window:set-ignore-mouse-events', (_event, ignore) => {
@@ -791,9 +975,25 @@ app.whenReady().then(() => {
     },
   })
 
+  const repoRoot = path.resolve(__dirname, '..')
+  modelsManifest = loadModelsManifest(repoRoot)
+  modelStateStore = createModelStateStore({ rootDir: daughterStore.rootDir })
+  llmStore = createLlmSettingsStore({
+    filePath: path.join(app.getPath('userData'), 'OmniMate', 'llm-settings.json'),
+    safeStorage,
+  })
+  const initialLlmConfig = llmStore.getRuntime()
+  const initialState = modelStateStore.load()
+  const quickCheck = resolveModelPaths({
+    customDir: initialState.customModelDir,
+    repoRoot,
+    userDataDir,
+    requireLocalLlm: initialLlmConfig.provider !== 'api',
+  })
+
   registerMediaPermissions()
   registerIpc()
-  createWindow({ adopted: Boolean(activeProfile) })
+  createWindow({ adopted: Boolean(activeProfile), modelsOk: quickCheck.ok })
 
   screen.on('display-removed', ensurePetBoundsVisible)
   screen.on('display-metrics-changed', ensurePetBoundsVisible)
@@ -802,7 +1002,7 @@ app.whenReady().then(() => {
     Tray,
     Menu,
     nativeImage,
-    repoRoot: path.resolve(__dirname, '..'),
+    repoRoot,
     platform: process.platform,
     getState: getTrayState,
     actions: {
@@ -832,10 +1032,6 @@ app.whenReady().then(() => {
 
   syncGlobalShortcuts()
 
-  const llmStore = createLlmSettingsStore({
-    filePath: path.join(app.getPath('userData'), 'OmniMate', 'llm-settings.json'),
-    safeStorage,
-  })
   llmSettingsWindow = createLlmSettingsWindow({
     store: llmStore,
     isDev,
@@ -846,8 +1042,17 @@ app.whenReady().then(() => {
 
   aiBridge = new AiBridge({
     getLlmConfig: () => llmStore.getRuntime(),
+    verifyModels: () => runModelVerification({ forceRecheck: false }),
+    onVerification: (verification) => {
+      if (verification && !verification.ok) {
+        switchMainWindowToModelsMode()
+      } else if (verification && verification.ok) {
+        leaveModelsModeIfNeeded()
+      }
+      refreshTray()
+    },
     getWindow: () => mainWin,
-    repoRoot: path.resolve(__dirname, '..'),
+    repoRoot,
     userDataDir,
     greetOnReady: Boolean(activeProfile && activeProfile.inputMode !== 'muted'),
     persona: getActivePersona(),

@@ -7,7 +7,17 @@ const CHUNK_SAMPLES = 512
 
 const WORKLET_CODE = `
 class OmniMicProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.paused = false;
+    this.port.onmessage = (e) => {
+      if (e.data && typeof e.data.paused === 'boolean') {
+        this.paused = e.data.paused;
+      }
+    };
+  }
   process(inputs) {
+    if (this.paused) return true;
     const ch = inputs[0] && inputs[0][0];
     if (ch && ch.length) {
       this.port.postMessage(ch);
@@ -88,6 +98,10 @@ export function createMicCapture({ onChunk } = {}) {
         source.connect(wNode)
         wNode.connect(sinkGain)
         node = wNode
+        if (paused) {
+          wNode.port.postMessage({ paused: true })
+          audioCtx.suspend().catch(() => {})
+        }
         usedWorklet = true
       } catch {
         if (workletUrl) {
@@ -116,6 +130,16 @@ export function createMicCapture({ onChunk } = {}) {
     paused = Boolean(nextPaused)
     if (paused) {
       carry = []
+    }
+    if (node && node.port && typeof node.port.postMessage === 'function') {
+      node.port.postMessage({ paused })
+    }
+    if (audioCtx) {
+      if (paused && audioCtx.state === 'running') {
+        audioCtx.suspend().catch(() => {})
+      } else if (!paused && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {})
+      }
     }
   }
 

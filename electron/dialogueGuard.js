@@ -53,6 +53,8 @@ const SAFE_REFUSAL = Object.freeze({
 })
 
 const MAX_SPEECH_CHARS = 120
+// 首句满 3 个字后遇到逗号即先播，缩短开口等待；更短会在句间产生停顿
+const FIRST_CHUNK_MIN_INDEX = 3
 
 /**
  * 归一化文本，移除空白、标点及零宽字符以防止安全词拆分绕过。
@@ -212,7 +214,7 @@ function splitSpeakableSentences(text, alreadySpokenLen = 0, isFinal = false) {
         cutIdx = i
         break
       }
-      if (isFirstChunk && i >= 7 && (ch === '，' || ch === ',' || ch === '；' || ch === ';')) {
+      if (isFirstChunk && i >= FIRST_CHUNK_MIN_INDEX && (ch === '，' || ch === ',' || ch === '；' || ch === ';')) {
         cutIdx = i
         break
       }

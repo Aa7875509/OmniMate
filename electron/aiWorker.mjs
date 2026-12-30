@@ -17,6 +17,12 @@ const {
   normalizePersona,
 } = require('./persona.js')
 const { LlmApiError, createRemoteSession } = require('./remoteLlm.js')
+const {
+  buildSpeechRequest,
+  buildTtsConfig,
+  getPlaybackSampleRate,
+  writeExtraLexicon,
+} = require('./voiceProfile.js')
 const { net } = require('electron')
 
 const TURN_OUTPUT_SCHEMA = {
@@ -134,24 +140,24 @@ function fromInt16Bytes(bytes) {
   return f32
 }
 
-function synthesizePcm16(text) {
+/**
+ * 用小糯米的声线合成一句话。
+ * @param {string} text
+ * @param {string} [emotion] 舞台情绪，用于微调语速
+ */
+function synthesizePcm16(text, emotion = 'neutral') {
   if (!ctx || !ctx.tts) return null
   const cleaned = cleanSpeechText(text)
   if (!cleaned || !/[\u4e00-\u9fa5a-zA-Z0-9]/.test(cleaned)) return null
-  // Critical Electron 33 V8 Memory Cage fix: disable external N-API buffers
-  const audio = ctx.tts.generate({
-    text: cleaned,
-    sid: 0,
-    speed: 1.08,
-    enableExternalBuffer: false,
-  })
+  const audio = ctx.tts.generate(buildSpeechRequest(cleaned, emotion))
   if (!audio || !audio.samples || !audio.samples.length) return null
   const pcm16Bytes = toInt16Bytes(audio.samples)
-  const durationMs = Math.round((audio.samples.length / audio.sampleRate) * 1000)
+  const sampleRate = getPlaybackSampleRate(audio.sampleRate)
+  const durationMs = Math.round((audio.samples.length / sampleRate) * 1000)
   return {
     text: cleaned,
     pcm16Bytes,
-    sampleRate: audio.sampleRate,
+    sampleRate,
     durationMs,
   }
 }
@@ -245,7 +251,7 @@ async function initModels(payload) {
         windowSize: VAD_WINDOW,
       },
       sampleRate: 16000,
-      numThreads: 2,
+      numThreads: 1,
       provider: 'cpu',
       debug: false,
     },
@@ -268,21 +274,10 @@ async function initModels(payload) {
     },
   })
 
-  // 3. MeloTTS-zh_en (MIT)
-  const tts = new sherpa.OfflineTts({
-    model: {
-      vits: {
-        model: paths.ttsModel,
-        lexicon: paths.ttsLexicon,
-        tokens: paths.ttsTokens,
-        dictDir: paths.ttsDictDir,
-      },
-      numThreads: 4,
-      debug: 0,
-      provider: 'cpu',
-    },
-    maxNumSentences: 1,
-  })
+  // 3. Kokoro-82M v1.1-zh (Apache-2.0)
+  const tts = new sherpa.OfflineTts(buildTtsConfig(paths, writeExtraLexicon()))
+  // 预热一次，避免第一句问候明显偏慢
+  tts.generate(buildSpeechRequest('你好呀。'))
 
   // 4a. 主人自填的外部大模型：不加载本地 LLM，节省内存
   if (llm && llm.provider === 'api') {
@@ -334,7 +329,7 @@ async function runSpeakDirect({ text, emotion = 'happy', generation }) {
   try {
     const safeEmotion = isSafetyBlocked(text) ? SAFE_REFUSAL.emotion : emotion
     const safeText = isSafetyBlocked(text) ? SAFE_REFUSAL.text : text
-    const synth = synthesizePcm16(safeText)
+    const synth = synthesizePcm16(safeText, safeEmotion)
     if (synth && generation === activeGeneration) {
       post({
         type: 'speech-chunk',
@@ -384,7 +379,7 @@ async function runTurn({ text, source, generation }) {
   resetVadBuffer()
 
   const emitRefusal = () => {
-    const synth = synthesizePcm16(SAFE_REFUSAL.text)
+    const synth = synthesizePcm16(SAFE_REFUSAL.text, SAFE_REFUSAL.emotion)
     if (synth && generation === activeGeneration) {
       post({
         type: 'speech-chunk',
@@ -437,7 +432,7 @@ async function runTurn({ text, source, generation }) {
         emitRefusal()
         return
       }
-      const synth = synthesizePcm16(sentence)
+      const synth = synthesizePcm16(sentence, emo || streamedEmotion || 'neutral')
       if (!synth || generation !== activeGeneration) return
       firstSentenceSent = true
       post({

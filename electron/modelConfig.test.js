@@ -61,3 +61,18 @@ test('使用外部 API 时不要求本地大模型文件', () => {
   assert.equal(resolveModelPaths(options).ok, false)
   assert.equal(resolveModelPaths({ ...options, requireLocalLlm: false }).ok, true)
 })
+
+test('resolveModelPaths customDir 拥有最高优先级且不静默回退', () => {
+  const customDir = '/user-picked/models'
+  const envDir = '/env/models'
+  const present = new Set([path.join(envDir, REQUIRED_RELATIVE_FILES.vadModel)])
+  const res = resolveModelPaths({
+    customDir,
+    envDir,
+    repoRoot: '/repo',
+    existsSync: (p) => present.has(p),
+  })
+  assert.equal(res.modelDir, customDir)
+  assert.equal(res.ok, false)
+  assert.ok(res.missing.includes(REQUIRED_RELATIVE_FILES.vadModel))
+})

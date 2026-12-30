@@ -9,6 +9,7 @@ import {
   createTransitionState,
   stepTransition,
 } from '../utils/expressionTransition.mjs'
+import { computeTargetFrameIntervalMs, sampleAlphaMask } from '../utils/stagePerf.mjs'
 
 const EXPRESSIONS = [
   { id: 'neutral', label: '默认' },
@@ -50,7 +51,11 @@ const petHovered = ref(false)
 const windowVisible = ref(true)
 
 let rafId = 0
+let frameTimer = 0
 let lastTime = 0
+let lastFrameRenderAt = 0
+let canvasCtx = null
+let hitMask = null
 let toastTimer = 0
 let echoResumeTimer = 0
 let disposed = false
@@ -112,6 +117,8 @@ const state = {
   idleTiltTimer: 0,
   particles: [],
   drawRect: { x: 0, y: 0, w: 1, h: 1 },
+  lastBodySwayX: 0,
+  lastHopY: 0,
 }
 
 function showToast(text, durationMs = 3000) {
@@ -134,6 +141,35 @@ function loadImage(src) {
   })
 }
 
+function buildHitMask() {
+  if (!sprites.body || !sprites.heads.neutral) {
+    hitMask = null
+    return
+  }
+  const w = Math.max(1, Math.round(rig.width / 4))
+  const h = Math.max(1, Math.round(rig.height / 4))
+  const offscreen = document.createElement('canvas')
+  offscreen.width = w
+  offscreen.height = h
+  const octx = offscreen.getContext('2d', { willReadFrequently: true })
+  if (!octx) {
+    hitMask = null
+    return
+  }
+  octx.clearRect(0, 0, w, h)
+  octx.drawImage(sprites.body, 0, 0, w, h)
+  octx.drawImage(sprites.heads.neutral, 0, 0, w, h)
+  if (sprites.ahoge) {
+    octx.drawImage(sprites.ahoge, 0, 0, w, h)
+  }
+  const data = octx.getImageData(0, 0, w, h).data
+  const alpha = new Uint8Array(w * h)
+  for (let i = 0; i < w * h; i++) {
+    alpha[i] = data[i * 4 + 3]
+  }
+  hitMask = { width: w, height: h, alpha }
+}
+
 async function loadAssets() {
   const [body, ahoge, blink, mouthClosed, mouthAa, mouthOu, mouthOh, ...headImgs] = await Promise.all([
     loadImage('./mochi-2d/layers/body.png'),
@@ -153,6 +189,7 @@ async function loadAssets() {
   EXPRESSIONS.forEach((e, idx) => {
     sprites.heads[e.id] = headImgs[idx]
   })
+  buildHitMask()
   ready.value = true
 }
 
@@ -278,31 +315,16 @@ function isOverInteractiveControl(target) {
 
 function hitTestCanvas(clientX, clientY) {
   const canvas = canvasRef.value
-  if (!canvas || !ready.value || canvas.width <= 0 || canvas.height <= 0) return false
+  if (!canvas || !ready.value || !hitMask) return false
   const rect = canvas.getBoundingClientRect()
   if (rect.width <= 0 || rect.height <= 0) return false
-  const px = Math.floor(((clientX - rect.left) / rect.width) * canvas.width)
-  const py = Math.floor(((clientY - rect.top) / rect.height) * canvas.height)
-  const radius = 2
-  const x0 = Math.max(0, px - radius)
-  const y0 = Math.max(0, py - radius)
-  const x1 = Math.min(canvas.width - 1, px + radius)
-  const y1 = Math.min(canvas.height - 1, py + radius)
-  const w = x1 - x0 + 1
-  const h = y1 - y0 + 1
-  if (w <= 0 || h <= 0) return false
-
-  try {
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })
-    if (!ctx) return false
-    const data = ctx.getImageData(x0, y0, w, h).data
-    for (let i = 3; i < data.length; i += 4) {
-      if (data[i] >= 16) return true
-    }
-  } catch {
-    return false
-  }
-  return false
+  const dr = state.drawRect
+  if (!dr || dr.w <= 0 || dr.h <= 0) return false
+  const x = clientX - rect.left - state.lastBodySwayX
+  const y = clientY - rect.top - state.lastHopY
+  const u = (x - dr.x) / dr.w
+  const v = (y - dr.y) / dr.h
+  return sampleAlphaMask(hitMask, u, v, 2, 16)
 }
 
 function handlePointerMove(e) {
@@ -711,6 +733,9 @@ function setupAiBridge() {
         if (!windowVisible.value) {
           pttActive.value = false
           spacePttHeld = false
+          stopRenderLoop()
+        } else {
+          ensureRenderLoopRunning()
         }
         void syncMicCaptureState()
       })
@@ -946,7 +971,7 @@ function stepPhysics(dt, tSec) {
     state.blinkProgress = Math.max(0, state.blinkProgress - dt * 12.0)
   }
 
-  // Real audio-driven lip-sync visemes from MeloTTS WebAudio AnalyserNode
+  // Real audio-driven lip-sync visemes from TTS WebAudio AnalyserNode
   if (audioPlayback) {
     const sample = audioPlayback.sampleViseme()
     if (sample.speaking) {
@@ -972,13 +997,87 @@ function stepPhysics(dt, tSec) {
   }
 }
 
-function renderFrame(now) {
-  if (disposed) return
-  rafId = requestAnimationFrame(renderFrame)
-  const canvas = canvasRef.value
-  if (!canvas || !ready.value || !sprites.body) return
+function getDesiredFrameIntervalMs() {
+  return computeTargetFrameIntervalMs({
+    visible: windowVisible.value,
+    documentHidden: typeof document !== 'undefined' ? document.hidden : false,
+    isSpeaking: state.isSpeaking,
+    hovered: petHovered.value,
+    dragging: pointerDown || isDraggingWin,
+    pttActive: pttActive.value,
+    hasParticles: state.particles.length > 0,
+    hopping: state.hopAmp > 0.05,
+    wobbling: state.wobbleAmp > 0.001,
+    blinking: state.blinkState !== 'idle' || state.blinkProgress > 0.01,
+    transitioning: state.exprTrans.progress < 1,
+  })
+}
 
-  const dt = Math.min(0.05, lastTime ? (now - lastTime) * 0.001 : 0.016)
+function stopRenderLoop() {
+  if (rafId) {
+    cancelAnimationFrame(rafId)
+    rafId = 0
+  }
+  if (frameTimer) {
+    clearTimeout(frameTimer)
+    frameTimer = 0
+  }
+  lastTime = 0
+  lastFrameRenderAt = 0
+}
+
+function scheduleNextFrame(now) {
+  if (disposed) return
+  const intervalMs = getDesiredFrameIntervalMs()
+  if (intervalMs === null) {
+    stopRenderLoop()
+    return
+  }
+  const elapsed = lastFrameRenderAt ? Math.max(0, now - lastFrameRenderAt) : 0
+  const delay = Math.max(0, Math.floor(intervalMs - elapsed - 2))
+  if (delay <= 4) {
+    rafId = requestAnimationFrame(renderFrame)
+  } else {
+    frameTimer = window.setTimeout(() => {
+      frameTimer = 0
+      if (!disposed && !rafId) {
+        rafId = requestAnimationFrame(renderFrame)
+      }
+    }, delay)
+  }
+}
+
+function ensureRenderLoopRunning() {
+  if (disposed || !ready.value || rafId || frameTimer) return
+  if (getDesiredFrameIntervalMs() === null) return
+  lastTime = 0
+  lastFrameRenderAt = 0
+  rafId = requestAnimationFrame(renderFrame)
+}
+
+function handleVisibilityChange() {
+  if (typeof document !== 'undefined' && document.hidden) {
+    stopRenderLoop()
+  } else {
+    ensureRenderLoopRunning()
+  }
+}
+
+function renderFrame(now) {
+  rafId = 0
+  if (disposed) return
+  if (getDesiredFrameIntervalMs() === null) {
+    stopRenderLoop()
+    return
+  }
+  const canvas = canvasRef.value
+  if (!canvas || !ready.value || !sprites.body) {
+    lastFrameRenderAt = now
+    scheduleNextFrame(performance.now())
+    return
+  }
+
+  const dt = Math.min(0.08, lastTime ? (now - lastTime) * 0.001 : 0.016)
   lastTime = now
   const tSec = now * 0.001
 
@@ -992,8 +1091,13 @@ function renderFrame(now) {
     canvas.height = Math.round(cssH * dpr)
   }
 
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) return
+  canvasCtx = canvasCtx || canvas.getContext('2d')
+  const ctx = canvasCtx
+  if (!ctx) {
+    lastFrameRenderAt = now
+    scheduleNextFrame(performance.now())
+    return
+  }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, cssW, cssH)
 
@@ -1016,6 +1120,8 @@ function renderFrame(now) {
   const bodyScaleX = 1.0 - breath * 0.008 - squash
   const bodyScaleY = 1.0 + breath * 0.011 + squash
   const bodySwayX = Math.sin(tSec * 1.05) * 2.0
+  state.lastBodySwayX = bodySwayX
+  state.lastHopY = hopY
 
   const footX = baseX + drawW * 0.5
   const footY = baseY + drawH
@@ -1098,6 +1204,9 @@ function renderFrame(now) {
       drawStar(ctx, p.x, p.y, p.size, p.color, p.alpha, p.rot)
     }
   }
+
+  lastFrameRenderAt = now
+  scheduleNextFrame(performance.now())
 }
 
 defineExpose({
@@ -1109,11 +1218,12 @@ onMounted(async () => {
   disposed = false
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('keyup', handleKeyup)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
   setupAiBridge()
   try {
     await loadAssets()
     if (!disposed) {
-      rafId = requestAnimationFrame(renderFrame)
+      ensureRenderLoopRunning()
     }
   } catch (err) {
     console.error('[Mochi2DStage] Failed to load 2D assets:', err)
@@ -1125,7 +1235,10 @@ onUnmounted(() => {
   disposed = true
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('keyup', handleKeyup)
-  if (rafId) cancelAnimationFrame(rafId)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  stopRenderLoop()
+  canvasCtx = null
+  hitMask = null
   if (toastTimer) clearTimeout(toastTimer)
   if (echoResumeTimer) clearTimeout(echoResumeTimer)
   for (const off of unsubscribers) {

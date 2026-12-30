@@ -92,6 +92,10 @@ test('extractIncrementalJsonField 与 splitSpeakableSentences 支持流式首句
   assert.deepEqual(s1.sentences, ['爸爸今天好厉害呀，', '我们庆祝一下吧！', '晚安。'])
   assert.equal(s1.nextOffset, '爸爸今天好厉害呀，我们庆祝一下吧！晚安。'.length)
 
+  const sShort = splitSpeakableSentences('早上好呀，爸爸！哇，真棒！', 0, false)
+  assert.deepEqual(sShort.sentences, ['早上好呀，', '爸爸！', '哇，真棒！'])
+  assert.deepEqual(splitSpeakableSentences('哇，真棒！', 0, false).sentences, ['哇，真棒！'])
+
   const sMid = splitSpeakableSentences('正在说的半句话', 0, false)
   assert.deepEqual(sMid.sentences, [])
   assert.equal(sMid.nextOffset, 0)

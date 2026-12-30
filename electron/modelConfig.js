@@ -6,10 +6,16 @@ const REQUIRED_RELATIVE_FILES = {
   vadModel: 'silero_vad.onnx',
   asrModel: path.join('sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09', 'model.int8.onnx'),
   asrTokens: path.join('sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09', 'tokens.txt'),
-  ttsModel: path.join('vits-melo-tts-zh_en', 'model.onnx'),
-  ttsLexicon: path.join('vits-melo-tts-zh_en', 'lexicon.txt'),
-  ttsTokens: path.join('vits-melo-tts-zh_en', 'tokens.txt'),
-  ttsDictDir: path.join('vits-melo-tts-zh_en', 'dict'),
+  ttsModel: path.join('kokoro-multi-lang-v1_1', 'model.onnx'),
+  ttsVoices: path.join('kokoro-multi-lang-v1_1', 'voices.bin'),
+  ttsTokens: path.join('kokoro-multi-lang-v1_1', 'tokens.txt'),
+  ttsLexicon: path.join('kokoro-multi-lang-v1_1', 'lexicon-zh.txt'),
+  ttsLexiconEn: path.join('kokoro-multi-lang-v1_1', 'lexicon-us-en.txt'),
+  ttsPhoneFst: path.join('kokoro-multi-lang-v1_1', 'phone-zh.fst'),
+  ttsDateFst: path.join('kokoro-multi-lang-v1_1', 'date-zh.fst'),
+  ttsNumberFst: path.join('kokoro-multi-lang-v1_1', 'number-zh.fst'),
+  ttsDataDir: path.join('kokoro-multi-lang-v1_1', 'espeak-ng-data'),
+  ttsDictDir: path.join('kokoro-multi-lang-v1_1', 'dict'),
 }
 
 const LLM_FILES = {
@@ -20,6 +26,7 @@ const LLM_FILES = {
 /**
  * 解析本地开源可商用模型目录、硬件档位与缺失清单。
  * @param {object} [options]
+ * @param {string | null} [options.customDir] 用户手动选择的模型目录（最高优先级，不静默回退）
  * @param {string | null} [options.envDir]
  * @param {string} [options.repoRoot]
  * @param {string | null} [options.userDataDir]
@@ -30,6 +37,7 @@ const LLM_FILES = {
  */
 function resolveModelPaths(options = {}) {
   const {
+    customDir = null,
     envDir = process.env.OMNI_MODEL_DIR || null,
     repoRoot = path.resolve(__dirname, '..'),
     userDataDir = null,
@@ -45,11 +53,16 @@ function resolveModelPaths(options = {}) {
     userDataDir ? path.join(userDataDir, 'OmniMate', 'models') : null,
   ].filter(Boolean)
 
-  let modelDir = candidates[0] || ''
-  for (const dir of candidates) {
-    if (existsSync(path.join(dir, REQUIRED_RELATIVE_FILES.vadModel))) {
-      modelDir = dir
-      break
+  let modelDir = ''
+  if (typeof customDir === 'string' && customDir.trim()) {
+    modelDir = customDir.trim()
+  } else {
+    modelDir = candidates[0] || ''
+    for (const dir of candidates) {
+      if (existsSync(path.join(dir, REQUIRED_RELATIVE_FILES.vadModel))) {
+        modelDir = dir
+        break
+      }
     }
   }
 

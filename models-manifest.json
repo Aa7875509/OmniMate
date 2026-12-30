@@ -1,0 +1,242 @@
+{
+  "manifestVersion": 1,
+  "updatedAt": "2026-12-30",
+  "models": [
+    {
+      "id": "silero-vad",
+      "displayName": "Silero VAD 语音活动检测",
+      "role": "vad",
+      "tier": "all",
+      "licenseName": "MIT",
+      "licenseUrl": "https://github.com/snakers4/silero-vad/blob/master/LICENSE",
+      "sourceUrl": "https://github.com/snakers4/silero-vad",
+      "files": [
+        {
+          "key": "vadModel",
+          "relativePath": "silero_vad.onnx",
+          "kind": "file",
+          "sizeBytes": 643854,
+          "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+        }
+      ]
+    },
+    {
+      "id": "sense-voice-small-int8",
+      "displayName": "SenseVoiceSmall 中文语音识别 (int8)",
+      "role": "asr",
+      "tier": "all",
+      "licenseName": "FunASR Model License v1.1 (Commercial Permitted)",
+      "licenseUrl": "https://github.com/FunAudioLLM/SenseVoice/blob/main/MODEL_LICENSE.md",
+      "sourceUrl": "https://github.com/k2-fsa/sherpa-onnx/releases",
+      "attribution": "SenseVoiceSmall by FunAudioLLM / FunASR, Alibaba Group",
+      "archiveSha256": "7305f7905bfcf77fa0b39388a313f3da35c68d971661a65475b56fb2162c8e63",
+      "files": [
+        {
+          "key": "asrModel",
+          "relativePath": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09/model.int8.onnx",
+          "kind": "file",
+          "sizeBytes": 237115547,
+          "sha256": "12ca1a2ae7ecf3e0019ef2822307ee0b5cadc9196569e379b4c4026f8205276d"
+        },
+        {
+          "key": "asrTokens",
+          "relativePath": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09/tokens.txt",
+          "kind": "file",
+          "sizeBytes": 315894,
+          "sha256": "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"
+        }
+      ]
+    },
+    {
+      "id": "kokoro-82m-v1.1-zh",
+      "displayName": "Kokoro-82M v1.1-zh 语音合成",
+      "role": "tts",
+      "tier": "all",
+      "licenseName": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh",
+      "sourceUrl": "https://github.com/k2-fsa/sherpa-onnx/releases",
+      "archiveSha256": "6875844c082121da6e448dcb1e7f22f579042589e48611907a7d4913e88bed62",
+      "files": [
+        {
+          "key": "ttsModel",
+          "relativePath": "kokoro-multi-lang-v1_1/model.onnx",
+          "kind": "file",
+          "sizeBytes": 325561476,
+          "sha256": "99db0bc8fd0c5033d249fe922db16768b71b4a6b26cfd93d206fbf66c76efb5f"
+        },
+        {
+          "key": "ttsVoices",
+          "relativePath": "kokoro-multi-lang-v1_1/voices.bin",
+          "kind": "file",
+          "sizeBytes": 53790720,
+          "sha256": "e64a5a581d8c2a350d848f51c3121657cd83aa07ed6109172177345874a7244c"
+        },
+        {
+          "key": "ttsTokens",
+          "relativePath": "kokoro-multi-lang-v1_1/tokens.txt",
+          "kind": "file",
+          "sizeBytes": 1111,
+          "sha256": "931ab2df2400cd65d580a22402024c2347ced8ae9ea300e545144b1aacc48e14"
+        },
+        {
+          "key": "ttsLexicon",
+          "relativePath": "kokoro-multi-lang-v1_1/lexicon-zh.txt",
+          "kind": "file",
+          "sizeBytes": 2122145,
+          "sha256": "b8a5355d282c26b2e6b739c79dcf9a899f92abd7af3361f4039684b384da9486"
+        },
+        {
+          "key": "ttsLexiconEn",
+          "relativePath": "kokoro-multi-lang-v1_1/lexicon-us-en.txt",
+          "kind": "file",
+          "sizeBytes": 5956885,
+          "sha256": "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14"
+        },
+        {
+          "key": "ttsPhoneFst",
+          "relativePath": "kokoro-multi-lang-v1_1/phone-zh.fst",
+          "kind": "file",
+          "sizeBytes": 88630,
+          "sha256": "1ac2b6fa56b1442320c4de7db08353bab8963a2b57f365eebcdd3a2d3562f8d7"
+        },
+        {
+          "key": "ttsDateFst",
+          "relativePath": "kokoro-multi-lang-v1_1/date-zh.fst",
+          "kind": "file",
+          "sizeBytes": 59154,
+          "sha256": "eb8aa079ae3cb81d8f4404992f39d61a0cb990947512b5b8d1e54d1f6980e718"
+        },
+        {
+          "key": "ttsNumberFst",
+          "relativePath": "kokoro-multi-lang-v1_1/number-zh.fst",
+          "kind": "file",
+          "sizeBytes": 64482,
+          "sha256": "743f402181fcfebf76cc2f0546b71fa26476e626fbe4e460fb7b4c3a7a8bd5bd"
+        },
+        {
+          "key": "ttsDataDir",
+          "relativePath": "kokoro-multi-lang-v1_1/espeak-ng-data",
+          "kind": "dir",
+          "sizeBytes": null,
+          "sha256": null
+        },
+        {
+          "key": "ttsDictDir",
+          "relativePath": "kokoro-multi-lang-v1_1/dict",
+          "kind": "dir",
+          "sizeBytes": null,
+          "sha256": null
+        }
+      ]
+    },
+    {
+      "id": "qwen3-4b-q4",
+      "displayName": "Qwen3-4B 本地对话大脑（推荐档 Q4_K_M）",
+      "role": "llm",
+      "tier": "recommended",
+      "licenseName": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/blob/main/LICENSE",
+      "sourceUrl": "https://huggingface.co/Qwen/Qwen3-4B-GGUF",
+      "files": [
+        {
+          "key": "llmModel",
+          "relativePath": "Qwen3-4B-Q4_K_M.gguf",
+          "kind": "file",
+          "sizeBytes": 2497280256,
+          "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+        }
+      ]
+    },
+    {
+      "id": "qwen3-1.7b-q4",
+      "displayName": "Qwen3-1.7B 本地对话大脑（低配档 Q4_K_M）",
+      "role": "llm",
+      "tier": "low-spec",
+      "licenseName": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
+      "sourceUrl": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF",
+      "files": [
+        {
+          "key": "llmModel",
+          "relativePath": "Qwen3-1.7B-Q4_K_M.gguf",
+          "kind": "file",
+          "sizeBytes": 1107409472,
+          "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"
+        }
+      ]
+    }
+  ],
+  "openSourceNotices": [
+    {
+      "highlight": true,
+      "name": "SenseVoiceSmall",
+      "attribution": "SenseVoiceSmall by FunAudioLLM / FunASR, Alibaba Group",
+      "license": "FunASR Model License v1.1",
+      "licenseUrl": "https://github.com/FunAudioLLM/SenseVoice/blob/main/MODEL_LICENSE.md",
+      "note": "遵循 FunASR Model License v1.1 §2.2 商用署名义务保留此声明。"
+    },
+    {
+      "name": "Qwen3-4B / Qwen3-1.7B",
+      "attribution": "Qwen Team, Alibaba Cloud",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/blob/main/LICENSE",
+      "note": "本地对话推理大模型权重。"
+    },
+    {
+      "name": "Kokoro-82M v1.1-zh",
+      "attribution": "hexgrad (hexgrad/Kokoro-82M-v1.1-zh)",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh",
+      "note": "本地中英文语音合成权重。"
+    },
+    {
+      "name": "Silero VAD",
+      "attribution": "Silero Team (snakers4/silero-vad)",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/snakers4/silero-vad/blob/master/LICENSE",
+      "note": "本地语音活动检测权重。"
+    },
+    {
+      "name": "sherpa-onnx",
+      "attribution": "k2-fsa / Next-gen Kaldi",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE",
+      "note": "本地 VAD / ASR / TTS 推理运行时。"
+    },
+    {
+      "name": "node-llama-cpp / llama.cpp",
+      "attribution": "withcatai/node-llama-cpp & ggml-org/llama.cpp",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/withcatai/node-llama-cpp/blob/master/LICENSE",
+      "note": "本地 GGUF 大模型推理运行时。"
+    },
+    {
+      "name": "better-sqlite3",
+      "attribution": "Joshua Wise (WiseLibs/better-sqlite3)",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/WiseLibs/better-sqlite3/blob/master/LICENSE",
+      "note": "本机 SQLite 存储驱动。"
+    },
+    {
+      "name": "Electron",
+      "attribution": "OpenJS Foundation / Electron Contributors",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/electron/electron/blob/main/LICENSE",
+      "note": "跨平台桌面应用容器。"
+    },
+    {
+      "name": "Vue 3",
+      "attribution": "Evan You & Vue Contributors",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/vuejs/core/blob/main/LICENSE",
+      "note": "渲染进程界面框架。"
+    },
+    {
+      "name": "Three.js",
+      "attribution": "mrdoob & Three.js Contributors",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/mrdoob/three.js/blob/dev/LICENSE",
+      "note": "3D 场景渲染基础库。"
+    }
+  ]
+}

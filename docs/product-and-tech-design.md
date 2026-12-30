@@ -36,7 +36,7 @@
 | 语音运行时 | `sherpa-onnx` | Apache-2.0 | v2.13.0 | VAD / ASR / TTS / KWS |
 | VAD | Silero VAD | MIT | v2.13.0 | P0 严格半双工 |
 | ASR | SenseVoice-Small / Paraformer / Whisper-small | FunASR 商用许可待复核 / MIT | v2.13.0 | 门禁 G2 选一 |
-| TTS | **Kokoro-82M v1.1-zh** / **MeloTTS 中文**（高配档备选 `CosyVoice2-0.5B`） | Apache-2.0 / MIT | v2.13.0 | 门禁 G3 选一 |
+| TTS | **Kokoro-82M v1.1-zh** / **MeloTTS 中文**（高配档备选 `CosyVoice2-0.5B`） | Apache-2.0 / MIT | v2.13.0 | 当前使用 Kokoro 39 号女声（G3 延迟已通过，待 5 人听评） |
 | 对话 LLM | **Qwen3-1.7B / 4B（Q4 量化）** via `node-llama-cpp` | Apache-2.0 | v2.13.0 | 门禁 G4 验收 |
 | 本地 Embedding | `bge-small-zh-v1.5`（512 维）/ `Qwen3-Embedding-0.6B`（1024 维，MRL 可截断至 512） via `node-llama-cpp` | MIT / Apache-2.0 | v2.14.0 | 门禁 G7 验收；维度与模型标识随库记录，换模型自动重算 |
 | 轻量感知 | MediaPipe 人脸/姿态（1–2 FPS） | Apache-2.0 | v2.16.0 | 仅内存处理，不落盘 |

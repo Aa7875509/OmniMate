@@ -1,7 +1,7 @@
 # Omni Mate 项目进度台账（PROGRESS）
 
 > **最后核查日期**：`2026-12-30`
-> **当前所处阶段**：`v2.13.0` 开发实现中（本地语音闭环、2D 过渡舞台、领养起名向导、SQLite v1 字段级加密存储与短期记忆跨重启恢复、动态点击穿透、macOS 全屏 Space 兼容、系统托盘与全局 PTT 热键已落地；待补 VRM 正式接入 / `models-manifest.json` SHA256 校验与开源署名页）；`v2.14.0` 规划已定稿，SQLite v1 前置已解除，待执行 G7 门禁
+> **当前所处阶段**：`v2.13.0` 纯工程 P0 主线全部落地（本地语音闭环、2D 过渡舞台、领养向导、SQLite v1 加密存储、短期记忆跨重启恢复、动态点击穿透、macOS 全屏 Space 兼容、系统托盘、全局 PTT 热键、D19 自定义大模型 API、`models-manifest.json` 异步 SHA256 校验与缺失引导页及 SenseVoiceSmall §2.2 开源署名页）；待补 G3 人工听评、正式 VRM 1.0 资产接入、QA 回归与发布；`v2.13.1` Plan/PRD 初稿待审阅；`v2.14.0` 硬前置已解除，待执行 G7 门禁
 > **涉及工程**：`OmniMate/`（独立仓库）
 
 ---
@@ -54,7 +54,7 @@
 - [x] PRD：[`01-prd.md`](iterations/v2.13.0/01-prd.md)（2026-12-30）
 - [x] 门禁 G1（VRM 1.0 + 穿透）：[`gate-report.md`](iterations/v2.13.0/gate-report.md)（2026-12-30，平均 100.1 FPS，切换 0.03–0.07ms）
 - [x] 门禁 G2（Silero VAD + SenseVoiceSmall-int8）：[`gate-report.md`](iterations/v2.13.0/gate-report.md)（2026-12-30，CER 2.97%、RTF 0.0109）
-- [ ] 门禁 G3（本地 TTS 软萌度定版）（进行中：MeloTTS 流式首句 P95 502.2ms ≤ 600ms 性能通过，待 5 人主观听评 ≥ 3.8/5 签字定版）
+- [ ] 门禁 G3（本地 TTS 软萌度定版）（进行中：主人决定改用 Kokoro 39 号软萌女声并已接入 [`electron/voiceProfile.js`](../electron/voiceProfile.js)；首段平均约 470ms、P95 约 747ms，符合主人同意放宽后的 800ms 标准，延迟项通过；主人已试听认可，待 5 人听评 ≥ 3.8/5，并补低配机与并发内存复测）
 - [x] 门禁 G4（Qwen3-4B / 1.7B 200 轮）：[`gate-report.md`](iterations/v2.13.0/gate-report.md)（2026-12-30，JSON 100%、人设 0 崩坏）
 - [x] 门禁 G6（全栈并发、端到端 P95 839.1ms 与原生 ABI）：[`gate-report.md`](iterations/v2.13.0/gate-report.md)（2026-12-30，定版标准 `better-sqlite3` + 字段级 AES-256-GCM、`enableExternalBuffer: false`）
 
@@ -74,7 +74,7 @@
 - [x] 系统托盘（Tray）与全局快捷键 / PTT 按键说话（2026-12-30，[`electron/trayManager.js`](../electron/trayManager.js) + [`electron/trayManager.test.js`](../electron/trayManager.test.js)、[`electron/pttController.js`](../electron/pttController.js) + [`electron/pttController.test.js`](../electron/pttController.test.js)、[`electron/aiWorker.mjs`](../electron/aiWorker.mjs)、[`electron/aiBridge.js`](../electron/aiBridge.js)、[`electron/main.js`](../electron/main.js) `Tray` / `globalShortcut` 老板键与按模式按需注册 PTT 热键；含 `<300ms` 误触丢弃与 `25s` 上限截句）
 - [x] 首次启动「领养起名」向导与 `<userData>/OmniMate/daughters/<daughterId>/profile.json` 持久化（2026-12-30，[`src/views/AdoptView.vue`](../src/views/AdoptView.vue)、[`src/views/SettingsView.vue`](../src/views/SettingsView.vue)、[`electron/storage/daughterStore.js`](../electron/storage/daughterStore.js)、[`electron/persona.js`](../electron/persona.js) + 单测）
 - [x] SQLite Schema v1（标准 `better-sqlite3` + `@electron/rebuild` + `safeStorage` 托管密钥 + 字段级 AES-256-GCM + 短期记忆跨重启恢复）（2026-12-30，[`electron/storage/crypto.js`](../electron/storage/crypto.js)、[`electron/storage/memoryDb.js`](../electron/storage/memoryDb.js)、[`electron/storage.test.js`](../electron/storage.test.js)、[`electron/aiBridge.js`](../electron/aiBridge.js)、[`electron/aiWorker.mjs`](../electron/aiWorker.mjs)；已通过 Electron 33 ABI 130 加载、密文落盘、Backup API 与跨重启恢复验证，**`v2.14.0` 硬前置已解锁**）
-- [ ] `models-manifest.json`、权重 SHA256 校验缓存、缺失引导弹窗与 SenseVoiceSmall §2.2 开源署名页
+- [x] `models-manifest.json`、权重 SHA256 校验缓存、缺失引导弹窗与 SenseVoiceSmall §2.2 开源署名页（2026-12-30，[`models-manifest.json`](../models-manifest.json)、[`electron/modelManifest.js`](../electron/modelManifest.js) + [`electron/modelManifest.test.js`](../electron/modelManifest.test.js)、[`electron/modelConfig.js`](../electron/modelConfig.js)、[`electron/aiBridge.js`](../electron/aiBridge.js)、[`src/views/ModelMissingView.vue`](../src/views/ModelMissingView.vue)、[`src/views/SettingsView.vue`](../src/views/SettingsView.vue)「模型与关于」Tab；已兼容 D19 外部 API 模式并实测 `models/gate-test/` 哈希一致）
 - [ ] P1 扩展：唤醒词（KWS）、耳机回声消除语音插话打断、房间模式
 
 ### QA 与 Release
@@ -155,9 +155,12 @@
 
 | 日期 | 核查人 / 触发 | 变更摘要 |
 | --- | --- | --- |
+| `2026-12-30` | 开发完成（`v2.13.0` 第 3 项） | 落地 `models-manifest.json`（含实测精确大小与 SHA256 及商用许可清单）、异步流式 SHA256 校验缓存引擎（`electron/modelManifest.js` + `customDir` 支持 + 兼容 D19）、模型缺失/损坏引导页（`src/views/ModelMissingView.vue`）及 `SettingsView.vue`「模型与关于」Tab（置顶 SenseVoiceSmall §2.2 商用署名）；`npm test` 54/54 通过、`npm run build` 构建成功，`v2.13.0` 纯工程 P0 主线全部收口。 |
 | `2026-12-30` | 开发完成（`v2.13.0` 第 2 项） | 落地动态点击穿透（像素 alpha 命中 + 领养/拖动/弹窗硬锁）、macOS 全屏 Space 兼容、多屏位置记忆与拔屏自动复位、系统托盘（含老板键 `Cmd/Ctrl+Shift+H`、语音模式三态单选与保留 D19 大模型设置入口）及全局 PTT 热键与显式 PTT 录音流（`<300ms` 误触丢弃 / `25s` 截句）；`npm test` 50/50 通过、`npm run build` 构建成功。 |
 | `2026-12-30` | 开发完成（`v2.13.0` 第 1 项） | 落地 SQLite Schema v1（`better-sqlite3` 经 `@electron/rebuild` 对齐 Electron 33 ABI 130、`safeStorage` 托管主密钥 + HKDF 子密钥 + 字段级 AES-256-GCM + Online Backup API + 短期记忆跨重启恢复）与 3 步领养起名向导、`profile.json` 持久化、动态人设注入及独立「档案与聊天记录」设置小窗；`npm test` 40/40 通过、`npm run build` 构建成功，解锁 `v2.14.0` 硬前置。 |
 | `2026-12-30` | 初始化建账（全量盘点） | 创建 `docs/PROGRESS.md` 并写入 `AGENTS.md` / `.cursor/rules/all.md` 强制勾选规则；对照真实代码、门禁报告与文档完成首轮打钩：`v2.13.0` 完成 Plan/角色设计/PRD/G1/G2/G4/G6 与 8 项核心 Dev，G3 待人工听评，VRM/穿透/托盘/领养/SQLite v1/SHA256 校验待补；`v2.14.0` 完成 Plan；`v2.16.0` 完成屏幕感知专题设计。 |
 | `2026-12-30` | 智能升级设计 | 新增 `docs/intelligence-design.md` 提案（16 句本机小样本试问，发现编造时间 / 天气与空头承诺）；D15–D18 待确认，未改代码，各期状态不变。 |
 | `2026-12-30` | 自定义大模型 API | 按主人要求新增 D19：可自填 API 地址、Key 与模型名作为大模型底座，默认仍为本地；同步修订红线、PRD 4.9 与 AC-19/20；单测、构建与 Electron 端到端（模拟接口）通过。 |
 | `2026-12-30` | `v2.13.1` 立项 | 主人决定智能升级第一批不并入 v2.13.0（D15）、不做 32 GB 高配档（D18）；完成 v2.13.1 Plan 与 PRD 初稿，D20–D22 待确认，未开始开发。 |
+| `2026-12-30` | 声线调整 | 按主人要求选定软萌女声：TTS 由 MeloTTS 换为 Kokoro-82M v1.1-zh 39 号（音高 +8%；初选 44 号经主人试听偏男性化，已弃用），加入情绪语速、补充读音、数字日期读法与更口语的人设措辞；模型清单与署名同步更新。延迟 P95 未达标，G3 保持未勾选。 |
+| `2026-12-30` | G3 标准调整 | 主人同意将首句合成 P95 标准由 600ms 放宽至 800ms，本机实测约 747ms，延迟项通过；39 号声线主人已试听认可。5 人听评未做，G3 保持未勾选。 |

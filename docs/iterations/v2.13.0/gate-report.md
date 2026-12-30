@@ -6,7 +6,7 @@
 | **验证日期** | 2026-12-30 |
 | **关联文档** | [`00-plan.md`](00-plan.md) · [`01-prd.md`](01-prd.md) · [`product-and-tech-design.md`](../../product-and-tech-design.md) |
 | **测试脚本目录** | [`scripts/gates/`](../../../scripts/gates/) |
-| **总体结论** | **G1、G2、G4、G6 全部通过；G3 自动化性能门禁通过（MeloTTS 首句 P95 502.2ms ≤ 600ms），待 5 人人工听评软萌度 ≥ 3.8/5 签字定版**。全部入选运行时与模型均已核实原文许可证，**100% 开源可商用**，零 NC/Research 受限权重。 |
+| **总体结论** | **G1、G2、G4、G6 全部通过；G3 自动化性能门禁通过（Kokoro 39 号首句 P95 约 747ms ≤ 800ms，标准经主人同意由 600ms 放宽），待 5 人人工听评软萌度 ≥ 3.8/5 签字定版**。全部入选运行时与模型均已核实原文许可证，**100% 开源可商用**，零 NC/Research 受限权重。 |
 
 ---
 
@@ -34,8 +34,8 @@
 | VAD | `silero_vad.onnx` | **MIT** (`snakers4/silero-vad`) | 无商用限制 | ✅ 采用 | `9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6` |
 | ASR（主力） | `sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2` | **FunASR Model License v1.1 + 官方商用明确授权**（`FunAudioLLM/SenseVoiceSmall/MODEL_LICENSE.md`） | 官方中英文原文明确允许商业部署/分发/量化/私有微调；**须履行 §2.2 署名义务**（在“关于/许可证”页面保留 `SenseVoiceSmall by FunAudioLLM / FunASR, Alibaba Group` 及协议链接） | ✅ **G2 锁定主力** | `7305f7905bfcf77fa0b39388a313f3da35c68d971661a65475b56fb2162c8e63` |
 | ASR（对比） | `sherpa-onnx-whisper-small.tar.bz2` | **MIT / Apache-2.0** (`openai/whisper-small`) | 完全可商用；但中文 CER 与延迟显著逊于 SenseVoiceSmall | ❌ 淘汰（仅留档） | `486a46afbb7ba798507190ffe02fea2dd726049af212e774537efac6afb210a6` |
-| TTS（主力） | `vits-melo-tts-zh_en.tar.bz2` | **MIT** (`myshell-ai/MeloTTS`) | 无商用限制，保留 MIT 版权声明 | ✅ **G3 性能首选**（待主观听评） | `826530766943389dad1512371db97997f51676922039268178105d79b5db8217` |
-| TTS（备选） | `kokoro-multi-lang-v1_1.tar.bz2` | **Apache-2.0** (`hexgrad/Kokoro-82M-v1.1-zh`) | 完全可商用；CPU FP32 首句延迟超 600ms，但 103 说话人音质佳 | 🟡 音质对比备选 | `6875844c082121da6e448dcb1e7f22f579042589e48611907a7d4913e88bed62` |
+| TTS（留档） | `vits-melo-tts-zh_en.tar.bz2` | **MIT** (`myshell-ai/MeloTTS`) | 无商用限制，保留 MIT 版权声明 | 🟡 已被 Kokoro 取代（2026-12-30 主人决定），仅留档 | `826530766943389dad1512371db97997f51676922039268178105d79b5db8217` |
+| TTS（主力） | `kokoro-multi-lang-v1_1.tar.bz2` | **Apache-2.0** (`hexgrad/Kokoro-82M-v1.1-zh`) | 完全可商用；39 号首句 P95 约 747ms，符合放宽后的 800ms 标准 | ✅ **当前声线**（39 号女声） | `6875844c082121da6e448dcb1e7f22f579042589e48611907a7d4913e88bed62` |
 | LLM（推荐档） | `Qwen3-4B-Q4_K_M.gguf`（`Qwen/Qwen3-4B-GGUF` 官方直出） | **Apache-2.0** | 完全可商用，与 HF LFS 官方 SHA256 逐字节一致 | ✅ **G4 推荐档锁定** | `7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5` |
 | LLM（低配档） | `Qwen3-1.7B-Q4_K_M.gguf`（`unsloth/Qwen3-1.7B-GGUF`，基于官方 Qwen3-1.7B） | **Apache-2.0** | 完全可商用，与 HF LFS SHA256 逐字节一致 | ✅ **G4 低配档锁定** | `b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897` |
 | LLM 运行时 | `node-llama-cpp` / `llama.cpp` | **MIT** / **MIT** | 无商用限制 | ✅ 采用 | npm 锁版本 |
@@ -79,7 +79,7 @@
 
 测试脚本：[`scripts/gates/g3-tts.mjs`](../../../scripts/gates/g3-tts.mjs) + PRD §4.4 流式首句短句（6–12 字）专项延迟测试。
 
-| TTS 候选模型 | 许可证 | 说话人数 | 完整长句（20–28 字）平均 / P95 | **PRD 流式首句（6–12 字）平均 / P95**（标准 ≤ 600ms） | CPU 平均 RTF | RSS 增量 | 延迟门禁判定 |
+| TTS 候选模型 | 许可证 | 说话人数 | 完整长句（20–28 字）平均 / P95 | **PRD 流式首句（6–12 字）平均 / P95**（初测时标准 ≤ 600ms，现为 ≤ 800ms） | CPU 平均 RTF | RSS 增量 | 延迟门禁判定 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **MeloTTS-zh_en** (`speed=1.1`) | **MIT** | 1 | 628.4 ms / 794.9 ms | **378.3 ms / 502.2 ms** | **0.1733** | **+338.0 MB** | ✅ **通过** |
 | MeloTTS-zh_en (`speed=1.0`) | MIT | 1 | 698.2 ms / 871.1 ms | — | 0.1786 | +347.8 MB | — |
@@ -87,6 +87,10 @@
 | Kokoro-82M-v1.1-zh (`sid=46, speed=1.05`) | Apache-2.0 | 103 | 1421.0 ms / 1845.1 ms | — | 0.2668 | +822.2 MB | ❌ CPU FP32 超 600ms |
 
 - **待人工验收项（主观软萌度 ≥ 3.8/5）**：已生成 20 条中文日常对话 WAV 试听样本保存在本地 `models/gate-test/tts-samples/`（含 `melotts_sid0_s1.1_1..5.wav`、`melotts_sid0_s1_1..5.wav`、`kokoro_sid46_s1.05_1..5.wav`、`kokoro_sid50_s1.05_1..5.wav`），请 5 名评审试听打分。若 MeloTTS 软萌度达标则直接锁定；若偏好 Kokoro 某女声，开发阶段可验证 Kokoro int8 量化或 CoreML/DirectML 执行提供者以把首句压进 600ms。
+
+- **定版更新（2026-12-30，主人要求直接选定软萌女声）**：改用 Kokoro-82M v1.1-zh 39 号女声（音高 +8%；初选 44 号经主人试听偏男性化，已弃用），语速 1.10–1.25 随情绪微调，并补充「爸爸 / 妈妈 / 鼓掌 / 嗯」读音与数字、日期读法。在 100 个中文音色中按音高、起伏与 ASR 回读筛选，主人已试听认可，未做 5 人听评。
+  - 本机 20 句首段延迟：平均约 470 ms，P95 约 747 ms（6 线程、首段满 3 字遇逗号先播）。主人已同意将标准由 600 ms 放宽至 800 ms，**延迟项通过**；CoreML 实测没有更快。
+  - 尚未复测 G6 并发内存与 Windows / 低配机延迟。
 
 ---
 
@@ -140,7 +144,7 @@
 | 3D 渲染 | `three` + `@pixiv/three-vrm`（VRM 1.0） | 同左（降像素比/关阴影） | MIT |
 | VAD | `Silero VAD` (`silero_vad.onnx`) | 同左 | MIT |
 | ASR | `SenseVoiceSmall-int8` (`sherpa-onnx`) | 同左 | FunASR v1.1（商用许可，须署名） |
-| TTS | `MeloTTS-zh_en`（首位，待主观听评确认；备选 `Kokoro-82M v1.1-zh`） | `MeloTTS-zh_en` | MIT（备选 Apache-2.0） |
+| TTS | `Kokoro-82M v1.1-zh`（39 号女声） | `Kokoro-82M v1.1-zh`（低配机延迟待测） | Apache-2.0 |
 | LLM | `Qwen3-4B-Q4_K_M.gguf`（`node-llama-cpp`） | `Qwen3-1.7B-Q4_K_M.gguf` | Apache-2.0 |
 | 存储 | `better-sqlite3` + 字段级 AES-256-GCM + `sqlite-vec`（经 `@electron/rebuild` 对齐 ABI 130） | 同左 | MIT / Apache-2.0 |
 
@@ -148,6 +152,6 @@
 
 ## 五、进入 v2.13.0 开发前待办
 
-1. **G3 主观听评签字**：请 5 人试听 `models/gate-test/tts-samples/` 中 MeloTTS 与 Kokoro 样本，确认软萌度 ≥ 3.8/5 并最终锁定默认声线。
+1. **G3 主观听评签字**：请 5 人试听 `models/gate-test/tts-samples/` 中的 `mochi-soft-39-fast.wav`（主人已认可），确认软萌度 ≥ 3.8/5 并最终锁定默认声线。
 2. **正式 VRM 1.0 美术资产**：按 [`01a-character-design.md`](01a-character-design.md) 交付高颜值二次元 VRM 1.0 模型（商用前取得书面著作权转让协议）。
 3. **SenseVoiceSmall 署名页**：在应用「设置 → 关于 / 开源许可证」中按 §2.2 展示 `SenseVoiceSmall by FunAudioLLM / FunASR, Alibaba Group` 署名及协议链接。

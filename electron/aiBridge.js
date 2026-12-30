@@ -27,6 +27,8 @@ class AiBridge {
    * @param {(info: object) => void} [options.onFirstReady]
    * @param {(payload: object) => void} [options.onPttAutoStop]
    * @param {(payload: object) => void} [options.onPttEmpty]
+   * @param {() => Promise<object>} [options.verifyModels]
+   * @param {(verification: object) => void} [options.onVerification]
    * @param {(channel: string, payload: any) => void} [options.onEvent]
    * @param {() => { provider: 'local' } | { provider: 'api', baseUrl: string, model: string, apiKey: string }} [options.getLlmConfig]
    */
@@ -43,12 +45,15 @@ class AiBridge {
     this.onFirstReady = typeof options.onFirstReady === 'function' ? options.onFirstReady : null
     this.onPttAutoStop = typeof options.onPttAutoStop === 'function' ? options.onPttAutoStop : null
     this.onPttEmpty = typeof options.onPttEmpty === 'function' ? options.onPttEmpty : null
+    this.verifyModels = typeof options.verifyModels === 'function' ? options.verifyModels : null
+    this.onVerification = typeof options.onVerification === 'function' ? options.onVerification : null
     this.onEvent = options.onEvent || null
     this.getLlmConfig = typeof options.getLlmConfig === 'function' ? options.getLlmConfig : () => ({ provider: 'local' })
 
     this.worker = null
     this.status = 'booting'
     this.generation = 1
+    this.startSeq = 0
     this.retryCount = 0
     this.disposed = false
     this.greeted = false
@@ -99,6 +104,47 @@ class AiBridge {
 
   start() {
     if (this.disposed) return
+    const seq = ++this.startSeq
+
+    if (this.verifyModels) {
+      this.setStatus('booting', { message: '正在校验本地模型完整性…' })
+      Promise.resolve()
+        .then(() => this.verifyModels())
+        .then((verification) => {
+          if (this.disposed || seq !== this.startSeq) return
+          const llmConfig = this.getLlmConfig()
+          const useApi = llmConfig.provider === 'api'
+          const info = verification
+            ? { ...verification }
+            : { ok: false, missing: [], missingItems: [], corruptedItems: [] }
+          if (useApi && info.ok) info.llmName = llmConfig.model
+          this.modelInfo = info
+          if (this.onVerification) this.onVerification(info)
+
+          if (!info.ok) {
+            const missCount = Array.isArray(info.missingItems) ? info.missingItems.length : 0
+            const badCount = Array.isArray(info.corruptedItems) ? info.corruptedItems.length : 0
+            const parts = []
+            if (missCount > 0) parts.push(`缺少 ${missCount} 项`)
+            if (badCount > 0) parts.push(`${badCount} 项校验未通过`)
+            this.lastError = parts.length
+              ? `本地模型${parts.join('、')}，已拒绝加载`
+              : `缺少本地模型文件：${(info.missing || []).join('、')}`
+            this.setStatus('missing-models', { message: this.lastError, verification: info })
+            return
+          }
+
+          this.spawnWorker()
+        })
+        .catch((err) => {
+          if (this.disposed || seq !== this.startSeq) return
+          console.error('[AI Bridge verifyModels error]', err && err.message ? err.message : err)
+          this.lastError = '本地模型校验失败，请重新选择模型目录'
+          this.setStatus('missing-models', { message: this.lastError })
+        })
+      return
+    }
+
     const llmConfig = this.getLlmConfig()
     const useApi = llmConfig.provider === 'api'
     const modelInfo = resolveModelPaths({
@@ -122,6 +168,7 @@ class AiBridge {
   /** 大模型设置变更后重启子进程，使新配置生效。 */
   reload() {
     if (this.disposed) return
+    this.startSeq += 1
     if (this.restartTimer) {
       clearTimeout(this.restartTimer)
       this.restartTimer = null
@@ -493,6 +540,7 @@ class AiBridge {
 
   dispose() {
     this.disposed = true
+    this.startSeq += 1
     this.pendingTurn = null
     if (this.restartTimer) {
       clearTimeout(this.restartTimer)

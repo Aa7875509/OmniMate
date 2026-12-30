@@ -37,6 +37,21 @@ contextBridge.exposeInMainWorld('omni', {
   openSettings() {
     return ipcRenderer.invoke('window:open-settings')
   },
+  openLlmSettings() {
+    return ipcRenderer.invoke('window:open-llm-settings')
+  },
+  getModelVerification() {
+    return ipcRenderer.invoke('models:get-verification')
+  },
+  selectModelDirectory() {
+    return ipcRenderer.invoke('models:select-directory')
+  },
+  recheckModels(opts) {
+    return ipcRenderer.invoke('models:recheck', { force: Boolean(opts && opts.force) })
+  },
+  resetModelDirectory() {
+    return ipcRenderer.invoke('models:reset-directory')
+  },
   getAiStatus() {
     return ipcRenderer.invoke('ai:get-status')
   },
@@ -149,5 +164,8 @@ contextBridge.exposeInMainWorld('omni', {
   },
   onWindowVisibility(callback) {
     return subscribe('ui:window-visibility', callback)
+  },
+  onModelVerification(callback) {
+    return subscribe('models:verification', callback)
   },
 })

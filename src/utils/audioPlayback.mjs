@@ -1,6 +1,6 @@
 /**
  * Real-time WebAudio playback queue + AnalyserNode lip-sync viseme extractor.
- * Plays copied Int16 PCM16 chunks delivered from the local MeloTTS utilityProcess.
+ * Plays copied Int16 PCM16 chunks delivered from the local TTS utilityProcess.
  */
 export function createAudioPlayback({ onSentenceStart, onIdle } = {}) {
   let audioCtx = null
@@ -11,8 +11,27 @@ export function createAudioPlayback({ onSentenceStart, onIdle } = {}) {
   let currentGeneration = 0
   let queue = []
   let playing = false
+  let idleSuspendTimer = 0
+
+  function cancelIdleSuspend() {
+    if (idleSuspendTimer) {
+      clearTimeout(idleSuspendTimer)
+      idleSuspendTimer = 0
+    }
+  }
+
+  function scheduleIdleSuspend() {
+    cancelIdleSuspend()
+    idleSuspendTimer = setTimeout(() => {
+      idleSuspendTimer = 0
+      if (!playing && !queue.length && audioCtx && audioCtx.state === 'running') {
+        audioCtx.suspend().catch(() => {})
+      }
+    }, 2000)
+  }
 
   function ensureContext() {
+    cancelIdleSuspend()
     if (!audioCtx) {
       const Ctor = window.AudioContext || window.webkitAudioContext
       if (!Ctor) return null
@@ -47,6 +66,7 @@ export function createAudioPlayback({ onSentenceStart, onIdle } = {}) {
     if (!queue.length) {
       playing = false
       activeSource = null
+      scheduleIdleSuspend()
       if (onIdle) onIdle()
       return
     }
@@ -98,6 +118,7 @@ export function createAudioPlayback({ onSentenceStart, onIdle } = {}) {
 
   function enqueue(item) {
     if (!item || !item.pcm16Bytes) return
+    cancelIdleSuspend()
     if (typeof item.generation === 'number') {
       if (item.generation < currentGeneration) return
       if (item.generation > currentGeneration) {
@@ -126,6 +147,7 @@ export function createAudioPlayback({ onSentenceStart, onIdle } = {}) {
     }
     const wasPlaying = playing
     playing = false
+    scheduleIdleSuspend()
     if (wasPlaying && onIdle) onIdle()
   }
 
@@ -161,6 +183,7 @@ export function createAudioPlayback({ onSentenceStart, onIdle } = {}) {
 
   function dispose() {
     stop(currentGeneration + 1)
+    cancelIdleSuspend()
     if (audioCtx) {
       audioCtx.close().catch(() => {})
       audioCtx = null
