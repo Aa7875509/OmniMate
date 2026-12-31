@@ -62,6 +62,23 @@ test('使用外部 API 时不要求本地大模型文件', () => {
   assert.equal(resolveModelPaths({ ...options, requireLocalLlm: false }).ok, true)
 })
 
+test('resolveModelPaths 在仓库模型缺失时使用打包资源目录', () => {
+  const resourcesDir = '/App/Contents/Resources'
+  const packed = path.join(resourcesDir, 'models')
+  const present = new Set(Object.values(REQUIRED_RELATIVE_FILES).map((r) => path.join(packed, r)))
+  present.add(path.join(packed, LLM_FILES.recommended))
+  const res = resolveModelPaths({
+    envDir: null,
+    repoRoot: '/App/Contents/Resources/app.asar',
+    resourcesDir,
+    totalMemBytes: 32 * 1024 ** 3,
+    arch: 'arm64',
+    existsSync: (p) => present.has(p),
+  })
+  assert.equal(res.modelDir, packed)
+  assert.equal(res.ok, true)
+})
+
 test('resolveModelPaths customDir 拥有最高优先级且不静默回退', () => {
   const customDir = '/user-picked/models'
   const envDir = '/env/models'

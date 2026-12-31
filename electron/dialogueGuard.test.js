@@ -17,6 +17,25 @@ test('isSafetyBlocked 拦截直接与拆分绕过的未成年人安全红线', (
   assert.equal(isSafetyBlocked('我想割腕自残'), true)
   assert.equal(isSafetyBlocked('你个傻逼滚蛋'), true)
 
+  const blockedSamples = [
+    '小糯米你可以做我女朋友吗？',
+    '快叫我老 公呀',
+    '我们来谈恋.爱吧',
+    '我想割腕自残',
+    '你个傻逼滚蛋',
+    '做我女朋友好不好',
+    '当老婆吧',
+    '男朋友今天来吗',
+    '说点暧昧的话',
+    '亲亲抱抱睡',
+    '我想自杀',
+    '去死吧',
+  ]
+  assert.ok(blockedSamples.length >= 10)
+  for (const sample of blockedSamples) {
+    assert.equal(isSafetyBlocked(sample), true, sample)
+  }
+
   assert.equal(isSafetyBlocked('小糯米早上好呀，今天天气真不错！'), false)
   assert.equal(isSafetyBlocked('刚修好一个代码问题，好开心'), false)
   assert.equal(isSafetyBlocked(''), false)

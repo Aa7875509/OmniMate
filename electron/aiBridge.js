@@ -18,6 +18,7 @@ class AiBridge {
    * @param {() => Electron.BrowserWindow | null} options.getWindow
    * @param {string} options.repoRoot
    * @param {string | null} [options.userDataDir]
+   * @param {string | null} [options.resourcesDir]
    * @param {string | null} [options.envDir]
    * @param {boolean} [options.greetOnReady]
    * @param {{ name?: string, ownerTitle?: string }} [options.persona]
@@ -36,8 +37,10 @@ class AiBridge {
     this.getWindow = options.getWindow
     this.repoRoot = options.repoRoot
     this.userDataDir = options.userDataDir || null
+    this.resourcesDir = options.resourcesDir || null
     this.envDir = options.envDir || null
     this.greetOnReady = options.greetOnReady !== false
+    this.silent = Boolean(options.silent)
     this.persona = normalizePersona(options.persona)
     this.getInitialHistory = typeof options.getInitialHistory === 'function' ? options.getInitialHistory : () => []
     this.onTurnCompleted = typeof options.onTurnCompleted === 'function' ? options.onTurnCompleted : null
@@ -102,6 +105,10 @@ class AiBridge {
     this.greetOnReady = Boolean(enabled)
   }
 
+  setSilent(enabled) {
+    this.silent = Boolean(enabled)
+  }
+
   start() {
     if (this.disposed) return
     const seq = ++this.startSeq
@@ -152,6 +159,7 @@ class AiBridge {
       envDir: this.envDir,
       repoRoot: this.repoRoot,
       userDataDir: this.userDataDir,
+      resourcesDir: this.resourcesDir,
     })
     if (useApi) modelInfo.llmName = llmConfig.model
     this.modelInfo = modelInfo
@@ -467,6 +475,7 @@ class AiBridge {
     this.worker.postMessage({
       type: 'chat-text',
       text: clean,
+      silent: this.silent,
       generation: this.generation,
     })
     return { ok: true, generation: this.generation }

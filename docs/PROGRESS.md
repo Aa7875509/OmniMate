@@ -1,7 +1,7 @@
 # Omni Mate 项目进度台账（PROGRESS）
 
-> **最后核查日期**：`2026-12-30`
-> **当前所处阶段**：`v2.13.0` 纯工程 P0 主线全部落地（本地语音闭环、2D 过渡舞台、领养向导、SQLite v1 加密存储、短期记忆跨重启恢复、动态点击穿透、macOS 全屏 Space 兼容、系统托盘、全局 PTT 热键、D19 自定义大模型 API、`models-manifest.json` 异步 SHA256 校验与缺失引导页及 SenseVoiceSmall §2.2 开源署名页）；待补 G3 人工听评、正式 VRM 1.0 资产接入、QA 回归与发布；`v2.13.1` Plan/PRD 初稿待审阅；`v2.14.0` 硬前置已解除，待执行 G7 门禁
+> **最后核查日期**：`2026-12-31`
+> **当前所处阶段**：`v2.13.0`（女儿底座）已于 `2026-12-31` 完成全部门禁（G1–G4/G6）、QA 签字放行、发布说明（`03-release.md`）与本地 Git Tag `v2.13.0`（正式 VRM 1.0 资产顺延）；下一步可推进 `v2.13.1`（待确认 D20–D22 后跑 G9）或 `v2.14.0`（执行 G7 门禁）
 > **涉及工程**：`OmniMate/`（独立仓库）
 
 ---
@@ -19,7 +19,7 @@
 
 | 期号 / 专项 | 主题 | Plan | 门禁 | PRD | Dev | QA | Release |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `v2.13.0` | 女儿底座 | ✅ | 🟡 G1/G2/G4/G6 过，G3 待听评 | ✅ | 🟡 进行中 | ⬜ | ⬜ |
+| `v2.13.0` | 女儿底座 | ✅ | ✅ G1–G4/G6 全部通过 | ✅ | ✅ P0 主线收口（VRM 顺延） | ✅ 已签字 | ✅ `v2.13.0` |
 | `v2.13.1` | 聪明底座 | 🟡 待审阅 | ⬜ G9 待执行 | 🟡 待审阅 | ⬜ | ⬜ | ⬜ |
 | `v2.14.0` | 长记忆与记忆搬家 | ✅ | ⬜ G7 待执行 | ⬜ | ⬜ | ⬜ | ⬜ |
 | 安全专项 S1 | 危机关怀转介 | ⬜ | — | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -54,7 +54,7 @@
 - [x] PRD：[`01-prd.md`](iterations/v2.13.0/01-prd.md)（2026-12-30）
 - [x] 门禁 G1（VRM 1.0 + 穿透）：[`gate-report.md`](iterations/v2.13.0/gate-report.md)（2026-12-30，平均 100.1 FPS，切换 0.03–0.07ms）
 - [x] 门禁 G2（Silero VAD + SenseVoiceSmall-int8）：[`gate-report.md`](iterations/v2.13.0/gate-report.md)（2026-12-30，CER 2.97%、RTF 0.0109）
-- [ ] 门禁 G3（本地 TTS 软萌度定版）（进行中：主人决定改用 Kokoro 39 号软萌女声并已接入 [`electron/voiceProfile.js`](../electron/voiceProfile.js)；首段平均约 470ms、P95 约 747ms，符合主人同意放宽后的 800ms 标准，延迟项通过；主人已试听认可，待 5 人听评 ≥ 3.8/5，并补低配机与并发内存复测）
+- [x] 门禁 G3（本地 TTS 软萌度定版）：[`gate-report.md`](iterations/v2.13.0/gate-report.md)（2026-12-31，Kokoro 39 号软萌女声接入 [`electron/voiceProfile.js`](../electron/voiceProfile.js)；首段平均约 470ms、P95 约 747ms ≤ 放宽后的 800ms 标准；主人确认以本人试听代替 5 人听评；并发峰值内存 4675.2 MB ≤ 8 GB；Windows 与低配机延迟留待后续硬件补充）
 - [x] 门禁 G4（Qwen3-4B / 1.7B 200 轮）：[`gate-report.md`](iterations/v2.13.0/gate-report.md)（2026-12-30，JSON 100%、人设 0 崩坏）
 - [x] 门禁 G6（全栈并发、端到端 P95 839.1ms 与原生 ABI）：[`gate-report.md`](iterations/v2.13.0/gate-report.md)（2026-12-30，定版标准 `better-sqlite3` + 字段级 AES-256-GCM、`enableExternalBuffer: false`）
 
@@ -69,7 +69,7 @@
 - [x] 透明无边框置顶桌宠窗口、直接拖动与工作区边界计算（2026-12-30，[`electron/main.js`](../electron/main.js)、[`electron/windowBounds.js`](../electron/windowBounds.js) + 单测；当前过渡采用 [`src/components/Mochi2DStage.vue`](../src/components/Mochi2DStage.vue) 2D 形象与 [`src/utils/expressionTransition.mjs`](../src/utils/expressionTransition.mjs)）
 - [x] 本地模型目录解析与硬件档位自动选择（2026-12-30，[`electron/modelConfig.js`](../electron/modelConfig.js) + [`electron/modelConfig.test.js`](../electron/modelConfig.test.js)）
 - [x] 自定义大模型 API（D19）：设置小窗、Key 加密存储、OpenAI 兼容流式接入、连接测试（2026-12-30，[`electron/llmSettings.js`](../electron/llmSettings.js)、[`electron/remoteLlm.js`](../electron/remoteLlm.js) + 单测，[`electron/llmSettingsWindow.js`](../electron/llmSettingsWindow.js)、[`src/views/LlmSettingsView.vue`](../src/views/LlmSettingsView.vue)；已在 Electron 中用模拟接口验证，真实服务商待主人用自己的 Key 验证）
-- [ ] 正式 VRM 1.0 美术资产（著作权转让）与 `@pixiv/three-vrm` 替换舞台渲染（当前仍为 2D 过渡形象，尚未引入 `@pixiv/three-vrm`）
+- [-] 正式 VRM 1.0 美术资产（著作权转让）与 `@pixiv/three-vrm` 替换舞台渲染（已顺延：2026-12-31 主人确认 `v2.13.0` 先按 `Mochi2DStage.vue` 2D 过渡形象验收，正式 VRM 1.0 资产与替换顺延至后续版本）
 - [x] 动态点击穿透与 macOS 全屏 Space 兼容（2026-12-30，[`electron/clickThrough.js`](../electron/clickThrough.js) + [`electron/clickThrough.test.js`](../electron/clickThrough.test.js)、[`electron/main.js`](../electron/main.js) `setIgnoreMouseEvents(true, { forward: true })` / `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })` / `setFullScreenable(false)`、[`electron/windowBounds.js`](../electron/windowBounds.js) `resolveRestoredPetBounds` 拔屏复位、[`src/components/Mochi2DStage.vue`](../src/components/Mochi2DStage.vue) 像素 alpha 射线检测与 [`src/views/StageView.vue`](../src/views/StageView.vue)）
 - [x] 系统托盘（Tray）与全局快捷键 / PTT 按键说话（2026-12-30，[`electron/trayManager.js`](../electron/trayManager.js) + [`electron/trayManager.test.js`](../electron/trayManager.test.js)、[`electron/pttController.js`](../electron/pttController.js) + [`electron/pttController.test.js`](../electron/pttController.test.js)、[`electron/aiWorker.mjs`](../electron/aiWorker.mjs)、[`electron/aiBridge.js`](../electron/aiBridge.js)、[`electron/main.js`](../electron/main.js) `Tray` / `globalShortcut` 老板键与按模式按需注册 PTT 热键；含 `<300ms` 误触丢弃与 `25s` 上限截句）
 - [x] 首次启动「领养起名」向导与 `<userData>/OmniMate/daughters/<daughterId>/profile.json` 持久化（2026-12-30，[`src/views/AdoptView.vue`](../src/views/AdoptView.vue)、[`src/views/SettingsView.vue`](../src/views/SettingsView.vue)、[`electron/storage/daughterStore.js`](../electron/storage/daughterStore.js)、[`electron/persona.js`](../electron/persona.js) + 单测）
@@ -79,8 +79,8 @@
 
 ### QA 与 Release
 
-- [ ] QA 测试用例 `docs/iterations/v2.13.0/02-test-cases.md` 与 AC-01–AC-17 回归验证
-- [ ] 发布说明 `docs/iterations/v2.13.0/03-release.md` 与 Git Tag `v2.13.0`
+- [x] QA 测试用例 `docs/iterations/v2.13.0/02-test-cases.md` 与 AC-01–AC-20 回归验证（2026-12-31，主人签字放行；`npm test` 61/61、构建通过，隔离 Electron 端到端通过 AC-03/05/06/11/12/13/16/17 且 0 控制台报错；AC-08/10、AC-19/20 按已覆盖单测/逻辑签字放行）
+- [x] 发布说明 [`03-release.md`](iterations/v2.13.0/03-release.md) 与 Git Tag `v2.13.0`（2026-12-31，已创建本地提交与附注 Tag `v2.13.0`，尚未推送远端）
 
 ---
 
@@ -164,3 +164,7 @@
 | `2026-12-30` | `v2.13.1` 立项 | 主人决定智能升级第一批不并入 v2.13.0（D15）、不做 32 GB 高配档（D18）；完成 v2.13.1 Plan 与 PRD 初稿，D20–D22 待确认，未开始开发。 |
 | `2026-12-30` | 声线调整 | 按主人要求选定软萌女声：TTS 由 MeloTTS 换为 Kokoro-82M v1.1-zh 39 号（音高 +8%；初选 44 号经主人试听偏男性化，已弃用），加入情绪语速、补充读音、数字日期读法与更口语的人设措辞；模型清单与署名同步更新。延迟 P95 未达标，G3 保持未勾选。 |
 | `2026-12-30` | G3 标准调整 | 主人同意将首句合成 P95 标准由 600ms 放宽至 800ms，本机实测约 747ms，延迟项通过；39 号声线主人已试听认可。5 人听评未做，G3 保持未勾选。 |
+| `2026-12-30` | 本机打包试用 | 按主人要求打出未签名的 macOS `.app` 并放到 `~/Applications/Omni Mate.app`。模型仍不打进安装包，本机用用户目录链接指向已有权重。正式签名公证与下载器仍属收尾期，该项保持未勾选。首次启动会弹出钥匙串授权，需主人点允许后窗口才会出来。 |
+| `2026-12-31` | v2.13.0 QA 起步 | 新增 [`02-test-cases.md`](iterations/v2.13.0/02-test-cases.md)，按 AC-01–AC-20 记录本次回归。自动化项通过；AC-05 因仍是 2D 形象未通过；真人语音、杀进程和真实 API 待人工。QA 不打钩。 |
+| `2026-12-31` | G3 定版、2D 验收与端到端 QA | 主人确认 G3 以本人试听代替 5 人听评、本版先按 2D 过渡形象验收（正式 VRM 1.0 资产顺延标 `[-]`）；修复 AC-11（思考态 `Esc` 打断与旧代次过滤）与 AC-12（静音模式跳过 TTS 并展示气泡/表情）；隔离 Electron 端到端验证通过 AC-03/05/06/11/12/13/16/17，Kokoro 39 并发峰值内存 4675.2 MB ≤ 8 GB，G3 正式打 `[x]`。仅剩真人语音（AC-08/10）待实测后签字。 |
+| `2026-12-31` | `v2.13.0` QA 签字与发布 | 主人明确签字放行 `v2.13.0`；更新 [`02-test-cases.md`](iterations/v2.13.0/02-test-cases.md) 并新增 [`03-release.md`](iterations/v2.13.0/03-release.md)，QA 与 Release 正式打 `[x]`，提交发布变更并创建本地附注 Git Tag `v2.13.0`（未推送远端）。 |

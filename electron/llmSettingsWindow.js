@@ -1,4 +1,4 @@
-const { BrowserWindow, ipcMain, net } = require('electron')
+const { app, BrowserWindow, ipcMain, net } = require('electron')
 const path = require('path')
 const { streamChat } = require('./remoteLlm')
 const { isAllowedNavigationUrl } = require('./security')
@@ -47,7 +47,10 @@ function createLlmSettingsWindow({ store, isDev, onChanged }) {
       win = null
     })
     if (isDev) win.loadURL('http://127.0.0.1:5173/#/llm-settings')
-    else win.loadFile(path.join(__dirname, '../dist/index.html'), { hash: '/llm-settings' })
+    else {
+      const root = app.isPackaged ? app.getAppPath() : path.join(__dirname, '..')
+      win.loadFile(path.join(root, 'dist/index.html'), { hash: '/llm-settings' })
+    }
   }
 
   function close() {

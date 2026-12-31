@@ -370,7 +370,7 @@ async function startTurn(args) {
   return activeTurn
 }
 
-async function runTurn({ text, source, generation }) {
+async function runTurn({ text, source, generation, silent = false }) {
   const userText = String(text || '').trim()
   if (!ctx || !userText || generation !== activeGeneration || busyTurning) return
 
@@ -379,20 +379,22 @@ async function runTurn({ text, source, generation }) {
   resetVadBuffer()
 
   const emitRefusal = () => {
-    const synth = synthesizePcm16(SAFE_REFUSAL.text, SAFE_REFUSAL.emotion)
-    if (synth && generation === activeGeneration) {
-      post({
-        type: 'speech-chunk',
-        turnId,
-        generation,
-        idx: 0,
-        text: synth.text,
-        emotion: SAFE_REFUSAL.emotion,
-        motion: SAFE_REFUSAL.motion,
-        sampleRate: synth.sampleRate,
-        pcm16Bytes: synth.pcm16Bytes,
-        durationMs: synth.durationMs,
-      })
+    if (!silent) {
+      const synth = synthesizePcm16(SAFE_REFUSAL.text, SAFE_REFUSAL.emotion)
+      if (synth && generation === activeGeneration) {
+        post({
+          type: 'speech-chunk',
+          turnId,
+          generation,
+          idx: 0,
+          text: synth.text,
+          emotion: SAFE_REFUSAL.emotion,
+          motion: SAFE_REFUSAL.motion,
+          sampleRate: synth.sampleRate,
+          pcm16Bytes: synth.pcm16Bytes,
+          durationMs: synth.durationMs,
+        })
+      }
     }
     post({
       type: 'turn-done',
@@ -432,6 +434,7 @@ async function runTurn({ text, source, generation }) {
         emitRefusal()
         return
       }
+      if (silent) return
       const synth = synthesizePcm16(sentence, emo || streamedEmotion || 'neutral')
       if (!synth || generation !== activeGeneration) return
       firstSentenceSent = true
@@ -502,10 +505,12 @@ async function runTurn({ text, source, generation }) {
     }
 
     // 3. Synthesize remaining sentences cleanly in order
-    const tail = splitSpeakableSentences(sanitized.text, spokenOffset, true)
-    for (const s of tail.sentences) {
-      if (generation !== activeGeneration) return
-      emitSentence(s, sanitized.emotion)
+    if (!silent) {
+      const tail = splitSpeakableSentences(sanitized.text, spokenOffset, true)
+      for (const s of tail.sentences) {
+        if (generation !== activeGeneration) return
+        emitSentence(s, sanitized.emotion)
+      }
     }
 
     historyTurns += 1
@@ -643,7 +648,12 @@ if (process.parentPort) {
         if (typeof msg.generation === 'number' && msg.generation >= activeGeneration) {
           activeGeneration = msg.generation
         }
-        await startTurn({ text: msg.text, source: 'text', generation: msg.generation ?? activeGeneration })
+        await startTurn({
+          text: msg.text,
+          source: 'text',
+          generation: msg.generation ?? activeGeneration,
+          silent: Boolean(msg.silent),
+        })
       } else if (msg.type === 'speak-direct') {
         if (typeof msg.generation === 'number' && msg.generation >= activeGeneration) {
           activeGeneration = msg.generation

@@ -30,6 +30,7 @@ const LLM_FILES = {
  * @param {string | null} [options.envDir]
  * @param {string} [options.repoRoot]
  * @param {string | null} [options.userDataDir]
+ * @param {string | null} [options.resourcesDir] 打包后应用的 Resources 目录，可放置 models
  * @param {number} [options.totalMemBytes]
  * @param {string} [options.arch]
  * @param {(filePath: string) => boolean} [options.existsSync]
@@ -41,6 +42,7 @@ function resolveModelPaths(options = {}) {
     envDir = process.env.OMNI_MODEL_DIR || null,
     repoRoot = path.resolve(__dirname, '..'),
     userDataDir = null,
+    resourcesDir = null,
     totalMemBytes = os.totalmem(),
     arch = process.arch,
     existsSync = fs.existsSync,
@@ -51,6 +53,7 @@ function resolveModelPaths(options = {}) {
     envDir || null,
     repoRoot ? path.join(repoRoot, 'models', 'gate-test') : null,
     userDataDir ? path.join(userDataDir, 'OmniMate', 'models') : null,
+    resourcesDir ? path.join(resourcesDir, 'models') : null,
   ].filter(Boolean)
 
   let modelDir = ''

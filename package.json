@@ -10,7 +10,44 @@
     "start": "electron .",
     "rebuild:native": "electron-rebuild -f -w better-sqlite3",
     "postinstall": "npm run rebuild:native",
-    "test": "cross-env ELECTRON_RUN_AS_NODE=1 electron --test electron/*.test.js"
+    "test": "cross-env ELECTRON_RUN_AS_NODE=1 electron --test electron/*.test.js",
+    "pack": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dir"
+  },
+  "build": {
+    "appId": "com.omnimate.desktop",
+    "productName": "Omni Mate",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "models-manifest.json",
+      "package.json",
+      "!**/*.test.js"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "**/*.node",
+      "**/sherpa-onnx-*/**",
+      "**/@node-llama-cpp/**",
+      "**/node-llama-cpp/**",
+      "**/better-sqlite3/**",
+      "dist/mochi-2d/**"
+    ],
+    "mac": {
+      "target": [
+        "dir"
+      ],
+      "category": "public.app-category.entertainment",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "小糯米需要使用麦克风，才能听见你说话。"
+      }
+    }
   },
   "devDependencies": {
     "@electron/rebuild": "^3.7.2",
@@ -18,6 +55,7 @@
     "concurrently": "^9.2.1",
     "cross-env": "^7.0.3",
     "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
     "vite": "^6.3.5",
     "vue": "^3.5.16",
     "vue-router": "^4.5.1",

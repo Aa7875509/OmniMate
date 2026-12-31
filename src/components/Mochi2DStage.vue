@@ -65,6 +65,9 @@ let micCapture = null
 let lastIgnoreSent = null
 let lastHitTestAt = 0
 let spacePttHeld = false
+let isThinking = false
+let spokeInCurrentTurn = false
+let latestGeneration = 0
 
 // Pointer drag state (button-free direct window dragging)
 let pointerDown = false
@@ -498,8 +501,14 @@ function handleKeydown(e) {
       }
       return
     }
-    if (state.isSpeaking || (audioPlayback && audioPlayback.isPlaying())) {
+    if (isThinking || state.isSpeaking || (audioPlayback && audioPlayback.isPlaying())) {
+      isThinking = false
+      spokeInCurrentTurn = false
       if (audioPlayback) audioPlayback.stop()
+      state.isSpeaking = false
+      state.activeViseme = 'closed'
+      setExpression('neutral', 0, { withMotion: false })
+      toastVisible.value = false
       if (window.omni && typeof window.omni.interruptSpeech === 'function') {
         void window.omni.interruptSpeech()
       }
@@ -607,6 +616,11 @@ function applyProfileSettings(profile, { announce = false } = {}) {
   if (profile.inputMode && profile.inputMode !== voiceMode.value) {
     voiceMode.value = profile.inputMode
     micMuted.value = profile.inputMode === 'muted'
+    if (profile.inputMode === 'muted') {
+      if (audioPlayback) audioPlayback.stop()
+      state.isSpeaking = false
+      state.activeViseme = 'closed'
+    }
     void syncMicCaptureState()
     updateAiStatusLabel(aiStatus.value)
     if (announce) {
@@ -628,6 +642,8 @@ function setupAiBridge() {
         clearTimeout(echoResumeTimer)
         echoResumeTimer = 0
       }
+      isThinking = false
+      spokeInCurrentTurn = true
       state.isSpeaking = true
       if (micCapture) micCapture.setPaused(true)
       if (emotion) setExpression(emotion, 0, { withMotion: true, emitSparkle: emotion === 'happy' })
@@ -744,7 +760,13 @@ function setupAiBridge() {
 
   if (typeof window.omni.onThinking === 'function') {
     unsubscribers.push(
-      window.omni.onThinking(() => {
+      window.omni.onThinking((payload) => {
+        if (payload && typeof payload.generation === 'number') {
+          if (payload.generation < latestGeneration) return
+          latestGeneration = payload.generation
+        }
+        isThinking = true
+        spokeInCurrentTurn = false
         if (!state.isSpeaking) {
           setExpression('curious', 0, { withMotion: true, emitSparkle: false })
           showToast('···', 0)
@@ -756,6 +778,11 @@ function setupAiBridge() {
   if (typeof window.omni.onSpeechPlay === 'function') {
     unsubscribers.push(
       window.omni.onSpeechPlay((payload) => {
+        if (payload && typeof payload.generation === 'number') {
+          if (payload.generation < latestGeneration) return
+          latestGeneration = payload.generation
+        }
+        if (voiceMode.value === 'muted') return
         if (audioPlayback) audioPlayback.enqueue(payload)
       })
     )
@@ -764,7 +791,20 @@ function setupAiBridge() {
   if (typeof window.omni.onSpeechStop === 'function') {
     unsubscribers.push(
       window.omni.onSpeechStop((payload) => {
+        if (payload && typeof payload.generation === 'number' && payload.generation > latestGeneration) {
+          latestGeneration = payload.generation
+        }
+        isThinking = false
+        spokeInCurrentTurn = false
         if (audioPlayback) audioPlayback.stop(payload && payload.generation)
+        state.isSpeaking = false
+        state.activeViseme = 'closed'
+        if (payload && payload.reason === 'interrupt') {
+          setExpression('neutral', 0, { withMotion: false })
+          toastVisible.value = false
+        } else if (payload && payload.reason === 'worker-exit') {
+          setExpression('neutral', 0, { withMotion: false })
+        }
       })
     )
   }
@@ -773,6 +813,21 @@ function setupAiBridge() {
     unsubscribers.push(
       window.omni.onTurnDone((payload) => {
         if (!payload) return
+        if (typeof payload.generation === 'number') {
+          if (payload.generation < latestGeneration) return
+          latestGeneration = payload.generation
+        }
+        isThinking = false
+        const silentTurn = !spokeInCurrentTurn
+        spokeInCurrentTurn = false
+        if (silentTurn) {
+          if (payload.emotion) {
+            setExpression(payload.emotion, 0, { withMotion: true, emitSparkle: payload.emotion === 'happy' })
+          }
+          if (payload.motion) applyMotionHint(payload.motion)
+          if (payload.text) showToast(payload.text, 4500)
+          return
+        }
         if (payload.emotion) {
           setExpression(payload.emotion, 0, { withMotion: false, emitSparkle: payload.emotion === 'happy' })
         }
@@ -784,6 +839,8 @@ function setupAiBridge() {
   if (typeof window.omni.onAiError === 'function') {
     unsubscribers.push(
       window.omni.onAiError((payload) => {
+        isThinking = false
+        spokeInCurrentTurn = false
         if (!state.isSpeaking) setExpression('neutral', 0, { withMotion: false })
         showToast((payload && payload.message) || '刚才没想好，再跟我说一次好不好？', 5000)
       })

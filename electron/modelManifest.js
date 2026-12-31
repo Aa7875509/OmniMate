@@ -130,6 +130,7 @@ async function verifyLocalModels(options = {}) {
   const {
     repoRoot = path.resolve(__dirname, '..'),
     userDataDir = null,
+    resourcesDir = null,
     envDir = process.env.OMNI_MODEL_DIR || null,
     customDir = null,
     requireLocalLlm = true,
@@ -146,6 +147,7 @@ async function verifyLocalModels(options = {}) {
     envDir,
     repoRoot,
     userDataDir,
+    resourcesDir,
     totalMemBytes,
     arch,
     requireLocalLlm,

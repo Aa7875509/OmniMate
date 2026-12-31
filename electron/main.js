@@ -39,6 +39,22 @@ const {
 
 const isDev = process.env.OMNI_DEV === '1'
 
+/**
+ * 打包后应用资源根目录；开发时仍是仓库根目录。
+ * @returns {string}
+ */
+function getAppRoot() {
+  return app.isPackaged ? app.getAppPath() : path.resolve(__dirname, '..')
+}
+
+/**
+ * 打包后可在 Resources/models 放置模型目录；开发时不使用。
+ * @returns {string | null}
+ */
+function getPackagedModelsDir() {
+  return app.isPackaged ? process.resourcesPath : null
+}
+
 app.setName('OmniMate')
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
@@ -114,7 +130,7 @@ function loadRoute(win, hashPath = '/') {
   if (isDev) {
     win.loadURL(`http://127.0.0.1:5173/#${cleanHash}`)
   } else {
-    win.loadFile(path.join(__dirname, '../dist/index.html'), { hash: cleanHash })
+    win.loadFile(path.join(getAppRoot(), 'dist/index.html'), { hash: cleanHash })
   }
 }
 
@@ -124,8 +140,9 @@ async function runModelVerification({ forceRecheck = false } = {}) {
   const requireLocalLlm = llmConfig.provider !== 'api'
   const state = modelStateStore.load()
   const res = await verifyLocalModels({
-    repoRoot: path.resolve(__dirname, '..'),
+    repoRoot: getAppRoot(),
     userDataDir: app.getPath('userData'),
+    resourcesDir: getPackagedModelsDir(),
     customDir: state.customModelDir,
     requireLocalLlm,
     forceRecheck,
@@ -354,6 +371,7 @@ function applyVoiceMode(mode) {
   if (!res.ok) return res
 
   activeProfile = res.profile
+  if (aiBridge) aiBridge.setSilent(activeProfile.inputMode === 'muted')
   if (activeProfile.inputMode !== 'ptt' && pttController && pttController.isActive()) {
     pttController.cancel('mode-changed')
   }
@@ -578,6 +596,7 @@ function registerIpc() {
 
     if (aiBridge) {
       aiBridge.setGreetOnReady(false)
+      aiBridge.setSilent(activeProfile.inputMode === 'muted')
       aiBridge.configureSession({
         persona: getActivePersona(),
         initialHistory: [],
@@ -609,6 +628,7 @@ function registerIpc() {
 
     activeProfile = res.profile
     if (aiBridge) {
+      aiBridge.setSilent(activeProfile.inputMode === 'muted')
       aiBridge.configureSession({
         persona: getActivePersona(),
         resetHistory: false,
@@ -975,7 +995,7 @@ app.whenReady().then(() => {
     },
   })
 
-  const repoRoot = path.resolve(__dirname, '..')
+  const repoRoot = getAppRoot()
   modelsManifest = loadModelsManifest(repoRoot)
   modelStateStore = createModelStateStore({ rootDir: daughterStore.rootDir })
   llmStore = createLlmSettingsStore({
@@ -988,6 +1008,7 @@ app.whenReady().then(() => {
     customDir: initialState.customModelDir,
     repoRoot,
     userDataDir,
+    resourcesDir: getPackagedModelsDir(),
     requireLocalLlm: initialLlmConfig.provider !== 'api',
   })
 
@@ -1054,7 +1075,9 @@ app.whenReady().then(() => {
     getWindow: () => mainWin,
     repoRoot,
     userDataDir,
+    resourcesDir: getPackagedModelsDir(),
     greetOnReady: Boolean(activeProfile && activeProfile.inputMode !== 'muted'),
+    silent: Boolean(activeProfile && activeProfile.inputMode === 'muted'),
     persona: getActivePersona(),
     getInitialHistory: () => {
       if (!activeProfile || !memoryDb) return []

@@ -65,6 +65,10 @@ function createTrayIcon({ repoRoot, nativeImage, platform = process.platform }) 
   const candidates = [
     repoRoot ? path.join(repoRoot, 'public', 'mochi-2d', 'bust', 'expr_happy.png') : null,
     repoRoot ? path.join(repoRoot, 'dist', 'mochi-2d', 'bust', 'expr_happy.png') : null,
+    // 打包后图片被解到 asar 外，原生图片接口读不到 asar 内的文件
+    repoRoot && repoRoot.endsWith('.asar')
+      ? path.join(repoRoot.replace(/\.asar$/, '.asar.unpacked'), 'dist', 'mochi-2d', 'bust', 'expr_happy.png')
+      : null,
   ].filter(Boolean)
 
   const iconSize = platform === 'darwin' ? 18 : 20
