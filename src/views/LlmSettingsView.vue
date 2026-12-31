@@ -96,7 +96,7 @@ onMounted(() => {
         <input v-model="form.model" type="text" placeholder="服务商提供的模型 ID" spellcheck="false" />
       </label>
       <p class="hint">
-        支持 OpenAI 兼容接口。启用后，你说的话（转成的文字）和最近 10 轮聊天（包括之前用本地模型聊的）会发给这个地址，并可能产生费用；录音不会上传。
+        支持 OpenAI 兼容接口。启用后，你说的话（转成的文字）和最近 10 轮聊天（包括之前用本地模型聊的）会发给这个地址，意图识别和会话摘要也会调用该接口并可能产生少量额外请求与费用；录音不会上传。
       </p>
       <button v-if="hasKey" type="button" class="link" :disabled="Boolean(busy)" @click="clearKey">删除已保存的 Key</button>
     </template>

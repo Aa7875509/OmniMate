@@ -2,11 +2,13 @@ const {
   app,
   BrowserWindow,
   Menu,
+  Notification,
   Tray,
   dialog,
   globalShortcut,
   ipcMain,
   nativeImage,
+  powerMonitor,
   safeStorage,
   screen,
   session,
@@ -18,6 +20,7 @@ const { AiBridge } = require('./aiBridge')
 const { createClickThroughController } = require('./clickThrough')
 const { createLlmSettingsStore } = require('./llmSettings')
 const { createLlmSettingsWindow } = require('./llmSettingsWindow')
+const { createTimerManager } = require('./timerManager')
 const { resolveModelPaths } = require('./modelConfig')
 const { createModelStateStore, loadModelsManifest, verifyLocalModels } = require('./modelManifest')
 const { BOSS_KEY_ACCELERATOR, createPttController, normalizeAccelerator } = require('./pttController')
@@ -92,6 +95,9 @@ let llmStore = null
 let modelsManifest = null
 /** @type {ReturnType<typeof createModelStateStore> | null} */
 let modelStateStore = null
+/** @type {ReturnType<typeof createTimerManager> | null} */
+let timerManager = null
+let quitConfirmed = false
 /** @type {object | null} */
 let lastModelVerification = null
 let inModelMissingMode = false
@@ -560,9 +566,42 @@ function registerMediaPermissions() {
   })
 }
 
+function confirmQuitIfTimersActive() {
+  if (quitConfirmed || !timerManager) return true
+  const count = timerManager.getActiveCount()
+  if (count <= 0 || process.env.OMNI_SKIP_QUIT_CONFIRM === '1') {
+    quitConfirmed = true
+    return true
+  }
+  const choice = dialog.showMessageBoxSync(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, {
+    type: 'warning',
+    buttons: ['取消', '仍然退出'],
+    defaultId: 0,
+    cancelId: 0,
+    title: '确认退出 Omni Mate',
+    message: `还有 ${count} 个倒计时正在进行`,
+    detail: '关掉应用后这些倒计时将会失效，确定要现在退出吗？',
+  })
+  if (choice === 1) {
+    quitConfirmed = true
+    return true
+  }
+  return false
+}
+
+function requestAppQuit() {
+  if (!confirmQuitIfTimersActive()) return false
+  app.quit()
+  return true
+}
+
+function handleSystemPowerResume() {
+  if (timerManager) timerManager.handleSystemResume()
+}
+
 function registerIpc() {
   ipcMain.handle('app:quit', () => {
-    app.quit()
+    requestAppQuit()
   })
 
   ipcMain.handle('app:get-bootstrap-state', () => {
@@ -811,7 +850,7 @@ function registerIpc() {
   })
 
   ipcMain.on('ai:playback-finished', () => {
-    if (aiBridge) aiBridge.resetVad()
+    if (aiBridge) aiBridge.notifyPlaybackFinished()
   })
 
   ipcMain.on('window:drag-start', () => {
@@ -919,7 +958,7 @@ function registerIpc() {
       { type: 'separator' },
       {
         label: '退出 Omni Mate',
-        click: () => app.quit(),
+        click: () => requestAppQuit(),
       },
     ])
     menu.popup({ window: mainWin })
@@ -1047,11 +1086,42 @@ app.whenReady().then(() => {
         if (llmSettingsWindow) llmSettingsWindow.open()
       },
       resetPosition: () => resetPetPositionToBottomRight(),
-      quit: () => app.quit(),
+      quit: () => requestAppQuit(),
     },
   })
 
   syncGlobalShortcuts()
+
+  timerManager = createTimerManager({
+    isBusy: () => Boolean(aiBridge && aiBridge.isBusy()),
+    isSilent: () => Boolean(activeProfile && activeProfile.inputMode === 'muted'),
+    isWorkerReady: () => Boolean(aiBridge && aiBridge.getStatus().status === 'ready'),
+    onNotify: (due) => {
+      try {
+        if (Notification && typeof Notification.isSupported === 'function' && Notification.isSupported()) {
+          const title = `${activeProfile ? activeProfile.name : '小糯米'}提醒你`
+          new Notification({ title, body: due.spoken }).show()
+        }
+      } catch {
+        // 系统通知不可用时仍继续气泡与语音提醒
+      }
+    },
+    onSpeakDue: (due) => {
+      if (aiBridge) {
+        aiBridge.speakDirect(due.spoken, due.emotion, { kind: 'timer', recordHistory: true, silent: false })
+      }
+    },
+    onBubbleFallback: (due) => {
+      if (!aiBridge) return
+      const silentMode = Boolean(activeProfile && activeProfile.inputMode === 'muted')
+      if (silentMode && aiBridge.getStatus().status === 'ready') {
+        aiBridge.speakDirect(due.spoken, due.emotion, { kind: 'timer', recordHistory: true, silent: true })
+        return
+      }
+      aiBridge.emitBubbleFallback({ text: due.spoken, emotion: due.emotion, motion: due.motion })
+    },
+  })
+  powerMonitor.on('resume', handleSystemPowerResume)
 
   llmSettingsWindow = createLlmSettingsWindow({
     store: llmStore,
@@ -1082,6 +1152,17 @@ app.whenReady().then(() => {
     getInitialHistory: () => {
       if (!activeProfile || !memoryDb) return []
       return memoryDb.getShortTermHistory(activeProfile.daughterId, 10)
+    },
+    getLastMessageAt: () => {
+      if (!activeProfile || !memoryDb) return null
+      return memoryDb.getLastConversationTime(activeProfile.daughterId)
+    },
+    onTimerRequest: (req) => {
+      if (!timerManager) return { ok: false, reason: 'unavailable' }
+      return timerManager.handleRequest(req)
+    },
+    onIdleChange: () => {
+      if (timerManager) timerManager.flushQueue()
     },
     onEvent: (channel, payload) => {
       if (channel === 'ai:status' && payload && payload.status) {
@@ -1153,13 +1234,22 @@ app.on('will-quit', () => {
   globalShortcut.unregisterAll()
 })
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
+  if (!confirmQuitIfTimersActive()) {
+    event.preventDefault()
+    return
+  }
+  powerMonitor.removeListener('resume', handleSystemPowerResume)
   screen.removeListener('display-removed', ensurePetBoundsVisible)
   screen.removeListener('display-metrics-changed', ensurePetBoundsVisible)
   globalShortcut.unregisterAll()
   if (firstGreetingTimer) {
     clearTimeout(firstGreetingTimer)
     firstGreetingTimer = null
+  }
+  if (timerManager) {
+    timerManager.dispose()
+    timerManager = null
   }
   if (pttController) {
     pttController.dispose()

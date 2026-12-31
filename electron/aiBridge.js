@@ -23,6 +23,9 @@ class AiBridge {
    * @param {boolean} [options.greetOnReady]
    * @param {{ name?: string, ownerTitle?: string }} [options.persona]
    * @param {() => Array<object>} [options.getInitialHistory]
+   * @param {() => number | null} [options.getLastMessageAt]
+   * @param {(req: object) => object | Promise<object>} [options.onTimerRequest]
+   * @param {(busy: boolean) => void} [options.onIdleChange]
    * @param {(payload: object) => void} [options.onTurnCompleted]
    * @param {(pendingTurn: object) => void} [options.onTurnInterrupted]
    * @param {(info: object) => void} [options.onFirstReady]
@@ -43,6 +46,9 @@ class AiBridge {
     this.silent = Boolean(options.silent)
     this.persona = normalizePersona(options.persona)
     this.getInitialHistory = typeof options.getInitialHistory === 'function' ? options.getInitialHistory : () => []
+    this.getLastMessageAt = typeof options.getLastMessageAt === 'function' ? options.getLastMessageAt : () => null
+    this.onTimerRequest = typeof options.onTimerRequest === 'function' ? options.onTimerRequest : null
+    this.onIdleChange = typeof options.onIdleChange === 'function' ? options.onIdleChange : null
     this.onTurnCompleted = typeof options.onTurnCompleted === 'function' ? options.onTurnCompleted : null
     this.onTurnInterrupted = typeof options.onTurnInterrupted === 'function' ? options.onTurnInterrupted : null
     this.onFirstReady = typeof options.onFirstReady === 'function' ? options.onFirstReady : null
@@ -63,9 +69,40 @@ class AiBridge {
     this.firstReadyNotified = false
     this.pendingGreeting = null
     this.pendingTurn = null
+    this.isSpeaking = false
+    this.turnEmittedAudio = false
     this.restartTimer = null
     this.modelInfo = null
     this.lastError = null
+  }
+
+  isBusy() {
+    return Boolean(this.pendingTurn || this.isSpeaking)
+  }
+
+  emitIdleIfFree() {
+    if (!this.isBusy() && this.onIdleChange) {
+      this.onIdleChange(false)
+    }
+  }
+
+  notifyPlaybackFinished() {
+    this.isSpeaking = false
+    this.resetVad()
+    this.emitIdleIfFree()
+  }
+
+  emitBubbleFallback({ text, emotion = 'surprised', motion = 'greet_wave' } = {}) {
+    this.emit('ai:turn-done', {
+      turnId: `timer-fallback-${Date.now()}`,
+      generation: this.generation,
+      text: String(text || ''),
+      emotion,
+      intensity: 0.75,
+      motion,
+      gaze: 'camera',
+      safetyBlocked: false,
+    })
   }
 
   emit(channel, payload) {
@@ -227,11 +264,14 @@ class AiBridge {
       if (this.worker !== w) return
       this.worker = null
       this.pendingTurn = null
+      this.isSpeaking = false
+      this.turnEmittedAudio = false
       if (this.disposed) return
 
       this.retryCount += 1
       this.generation += 1
       this.emit('ai:speech-stop', { reason: 'worker-exit', generation: this.generation })
+      this.emitIdleIfFree()
 
       if (this.retryCount <= MAX_RETRIES) {
         this.setStatus('restarting', {
@@ -254,11 +294,18 @@ class AiBridge {
     })
 
     let initialHistory = []
+    let lastMessageAt = null
     try {
       const loaded = this.getInitialHistory()
       if (Array.isArray(loaded)) initialHistory = loaded
     } catch {
       initialHistory = []
+    }
+    try {
+      const ts = this.getLastMessageAt()
+      if (typeof ts === 'number' && Number.isFinite(ts)) lastMessageAt = ts
+    } catch {
+      lastMessageAt = null
     }
 
     w.postMessage({
@@ -267,6 +314,7 @@ class AiBridge {
       llmName: this.modelInfo.llmName,
       persona: this.persona,
       initialHistory,
+      lastMessageAt,
       llm: this.getLlmConfig(),
       generation: this.generation,
     })
@@ -324,7 +372,28 @@ class AiBridge {
       case 'asr-result':
         this.emit('ai:transcript', { text: String(msg.text || ''), generation: msg.generation })
         break
+      case 'timer-request': {
+        const replyBase = { type: 'timer-reply', requestId: msg.requestId || '' }
+        if (!this.onTimerRequest) {
+          if (this.worker) this.worker.postMessage({ ...replyBase, ok: false, reason: 'unavailable' })
+          break
+        }
+        Promise.resolve()
+          .then(() => this.onTimerRequest(msg))
+          .then((res) => {
+            if (this.worker) {
+              this.worker.postMessage({ ...replyBase, ...(res || { ok: false }) })
+            }
+          })
+          .catch(() => {
+            if (this.worker) {
+              this.worker.postMessage({ ...replyBase, ok: false, reason: 'error' })
+            }
+          })
+        break
+      }
       case 'thinking':
+        this.turnEmittedAudio = false
         this.pendingTurn = {
           turnId: msg.turnId,
           generation: msg.generation,
@@ -339,6 +408,8 @@ class AiBridge {
         })
         break
       case 'speech-chunk':
+        this.isSpeaking = true
+        this.turnEmittedAudio = true
         this.emit('ai:speech-play', {
           turnId: msg.turnId,
           generation: msg.generation,
@@ -368,6 +439,11 @@ class AiBridge {
         if (this.pendingTurn && this.pendingTurn.turnId === msg.turnId) {
           this.pendingTurn = null
         }
+        if (!this.turnEmittedAudio) {
+          this.isSpeaking = false
+          this.emitIdleIfFree()
+        }
+        this.turnEmittedAudio = false
         if (!isGreet && completedTurn.userText && this.onTurnCompleted) {
           this.onTurnCompleted(completedTurn)
         }
@@ -387,8 +463,11 @@ class AiBridge {
         if (this.pendingTurn && this.pendingTurn.turnId === msg.turnId) {
           this.pendingTurn = null
         }
+        this.isSpeaking = false
+        this.turnEmittedAudio = false
         this.lastError = msg.error
         this.emit('ai:error', { code: 'turn-error', message: msg.userMessage || '刚才没想好，再跟我说一次好不好？', detail: msg.error })
+        this.emitIdleIfFree()
         break
       case 'fatal':
         console.error('[AI Bridge fatal]', msg.error)
@@ -400,7 +479,7 @@ class AiBridge {
     }
   }
 
-  configureSession({ persona, initialHistory = [], resetHistory = false } = {}) {
+  configureSession({ persona, initialHistory = [], resetHistory = false, lastMessageAt = null } = {}) {
     if (persona) {
       this.persona = normalizePersona(persona)
     }
@@ -410,6 +489,7 @@ class AiBridge {
         persona: this.persona,
         initialHistory: Array.isArray(initialHistory) ? initialHistory : [],
         resetHistory: Boolean(resetHistory),
+        lastMessageAt: typeof lastMessageAt === 'number' && Number.isFinite(lastMessageAt) ? lastMessageAt : null,
       })
     }
   }
@@ -481,12 +561,22 @@ class AiBridge {
     return { ok: true, generation: this.generation }
   }
 
-  speakDirect(text, emotion = 'happy') {
+  speakDirect(text, emotion = 'happy', opts = {}) {
     if (!this.worker || this.status !== 'ready') return { ok: false }
+    const silent = typeof opts.silent === 'boolean' ? opts.silent : this.silent
+    const recordHistory = opts.recordHistory !== false
+    if (!silent) {
+      this.isSpeaking = true
+      this.turnEmittedAudio = true
+    } else {
+      this.turnEmittedAudio = false
+    }
     this.worker.postMessage({
       type: 'speak-direct',
       text,
       emotion,
+      silent,
+      recordHistory,
       generation: this.generation,
     })
     return { ok: true, generation: this.generation }
@@ -494,6 +584,8 @@ class AiBridge {
 
   interrupt() {
     this.flushPendingInterruptedTurn()
+    this.isSpeaking = false
+    this.turnEmittedAudio = false
     this.generation += 1
     this.emit('ai:speech-stop', { reason: 'interrupt', generation: this.generation })
     if (this.worker) {
@@ -502,6 +594,7 @@ class AiBridge {
         generation: this.generation,
       })
     }
+    this.emitIdleIfFree()
     return { ok: true, generation: this.generation }
   }
 

@@ -237,4 +237,25 @@ function createRemoteSession({ config, fetchImpl, systemPrompt, formatPrompt }) 
   }
 }
 
-module.exports = { LlmApiError, createRemoteSession, extractJsonBody, streamChat }
+/**
+ * 执行一次轻量非流式单次补全（供 D22 自定义 API 模式下的意图路由与会话摘要使用）。
+ * 不污染主对话历史，带短超时与 AbortSignal 支持。
+ * @param {object} options
+ * @param {{ baseUrl: string, model: string, apiKey: string }} options.config
+ * @param {Array<{ role: string, content: string }>} options.messages
+ * @param {typeof fetch} options.fetchImpl
+ * @param {AbortSignal} [options.signal]
+ * @param {number} [options.timeoutMs]
+ * @returns {Promise<string>}
+ */
+async function completePrompt({ config, messages, fetchImpl, signal, timeoutMs = 10000 }) {
+  return streamChat({
+    config,
+    messages,
+    fetchImpl,
+    signal,
+    idleTimeoutMs: timeoutMs,
+  })
+}
+
+module.exports = { LlmApiError, completePrompt, createRemoteSession, extractJsonBody, streamChat }

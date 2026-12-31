@@ -86,6 +86,10 @@ function openMemoryDb({ dbPath, encKey }) {
     SELECT COUNT(*) AS cnt FROM conversations WHERE daughter_id = ?
   `)
 
+  const stmtLastConvTime = db.prepare(`
+    SELECT MAX(created_at) AS last_ts FROM conversations WHERE daughter_id = ? AND role = 'user'
+  `)
+
   const stmtClearConv = db.prepare(`
     DELETE FROM conversations WHERE daughter_id = ?
   `)
@@ -239,6 +243,11 @@ function openMemoryDb({ dbPath, encKey }) {
     return row ? Number(row.cnt) : 0
   }
 
+  function getLastConversationTime(daughterId) {
+    const row = stmtLastConvTime.get(daughterId)
+    return row && typeof row.last_ts === 'number' ? row.last_ts : null
+  }
+
   function getSetting(key, defaultValue = null) {
     const row = stmtGetSetting.get(String(key))
     if (!row) return defaultValue
@@ -289,6 +298,7 @@ function openMemoryDb({ dbPath, encKey }) {
     getShortTermHistory,
     clearConversations,
     countConversations,
+    getLastConversationTime,
     getSetting,
     setSetting,
     getAllSettings,

@@ -10,7 +10,7 @@
     "start": "electron .",
     "rebuild:native": "electron-rebuild -f -w better-sqlite3",
     "postinstall": "npm run rebuild:native",
-    "test": "cross-env ELECTRON_RUN_AS_NODE=1 electron --test electron/*.test.js",
+    "test": "cross-env ELECTRON_RUN_AS_NODE=1 electron --test electron/*.test.js electron/brain/*.test.js",
     "pack": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dir"
   },
   "build": {

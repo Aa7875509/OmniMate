@@ -1,7 +1,7 @@
 # Omni Mate 项目进度台账（PROGRESS）
 
 > **最后核查日期**：`2026-12-31`
-> **当前所处阶段**：`v2.13.0`（女儿底座）已于 `2026-12-31` 完成全部门禁（G1–G4/G6）、QA 签字放行、发布说明（`03-release.md`）与本地 Git Tag `v2.13.0`（正式 VRM 1.0 资产顺延）；下一步可推进 `v2.13.1`（待确认 D20–D22 后跑 G9）或 `v2.14.0`（执行 G7 门禁）
+> **当前所处阶段**：`v2.13.1`（聪明底座）已于 `2026-12-31` 完成门禁 G9、QA 签字放行、发布说明（[`03-release.md`](iterations/v2.13.1/03-release.md)）与本地 Git Tag `v2.13.1`；下一步可推进 `v2.14.0`（执行 G7 门禁）
 > **涉及工程**：`OmniMate/`（独立仓库）
 
 ---
@@ -20,7 +20,7 @@
 | 期号 / 专项 | 主题 | Plan | 门禁 | PRD | Dev | QA | Release |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `v2.13.0` | 女儿底座 | ✅ | ✅ G1–G4/G6 全部通过 | ✅ | ✅ P0 主线收口（VRM 顺延） | ✅ 已签字 | ✅ `v2.13.0` |
-| `v2.13.1` | 聪明底座 | 🟡 待审阅 | ⬜ G9 待执行 | 🟡 待审阅 | ⬜ | ⬜ | ⬜ |
+| `v2.13.1` | 聪明底座 | ✅ | ✅ G9 全部通过 | ✅ | ✅ | ✅ 已签字 | ✅ `v2.13.1` |
 | `v2.14.0` | 长记忆与记忆搬家 | ✅ | ⬜ G7 待执行 | ⬜ | ⬜ | ⬜ | ⬜ |
 | 安全专项 S1 | 危机关怀转介 | ⬜ | — | ⬜ | ⬜ | ⬜ | ⬜ |
 | `v2.15.0` | 后天养成性格 | ⬜ | — | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -86,12 +86,12 @@
 
 ## 一点五、`v2.13.1` 聪明底座
 
-- [ ] Plan：[`00-plan.md`](iterations/v2.13.1/00-plan.md)（进行中：初稿完成 2026-12-30，待审阅并确认 D20–D22）
-- [ ] PRD：[`01-prd.md`](iterations/v2.13.1/01-prd.md)（进行中：初稿完成 2026-12-30，待审阅）
-- [ ] 门禁 G9（意图识别、路由延迟、独立上下文、诚实守卫）与 `docs/iterations/v2.13.1/gate-report.md`
-- [ ] Dev：时间与处境感、本地小工具与主进程倒计时、诚实守卫、续听与追问、会话摘要（`electron/brain/`、`electron/timerManager.js`）
-- [ ] QA：`docs/iterations/v2.13.1/02-test-cases.md`（AC-01–AC-19）
-- [ ] Release：`docs/iterations/v2.13.1/03-release.md` 与 Git Tag `v2.13.1`
+- [x] Plan：[`00-plan.md`](iterations/v2.13.1/00-plan.md)（2026-12-31，D15、D18、D20–D22 已确认）
+- [x] PRD：[`01-prd.md`](iterations/v2.13.1/01-prd.md)（2026-12-31，D20–D22 已锁定并同步基线设计文档）
+- [x] 门禁 G9（意图识别、路由延迟、独立上下文、诚实守卫）与 [`gate-report.md`](iterations/v2.13.1/gate-report.md)（2026-12-31，4B 100%/1577.9ms/3764.7MB、1.7B 98.4%/735.7ms/2407.6MB、G9-4 64/64 命中 0/110 误拦）
+- [x] Dev：时间与处境感、本地小工具与主进程倒计时、诚实守卫、续听与追问、会话摘要（2026-12-31，[`electron/brain/`](../electron/brain/)、[`electron/timerManager.js`](../electron/timerManager.js)、[`electron/aiWorker.mjs`](../electron/aiWorker.mjs)、[`electron/aiBridge.js`](../electron/aiBridge.js)、[`electron/main.js`](../electron/main.js)、[`src/views/LlmSettingsView.vue`](../src/views/LlmSettingsView.vue)；`npm test` 81/81 通过、`npm run build` 通过）
+- [x] QA：[`02-test-cases.md`](iterations/v2.13.1/02-test-cases.md)（2026-12-31，主人签字放行；AC-01–AC-19 自动化与双模式隔离 Electron E2E 通过，峰值内存 API 1544.8 MB / 本地 4731.6 MB）
+- [x] Release：[`03-release.md`](iterations/v2.13.1/03-release.md) 与 Git Tag `v2.13.1`（2026-12-31，已创建本地提交与附注 Tag `v2.13.1`，尚未推送远端）
 
 ---
 
@@ -168,3 +168,7 @@
 | `2026-12-31` | v2.13.0 QA 起步 | 新增 [`02-test-cases.md`](iterations/v2.13.0/02-test-cases.md)，按 AC-01–AC-20 记录本次回归。自动化项通过；AC-05 因仍是 2D 形象未通过；真人语音、杀进程和真实 API 待人工。QA 不打钩。 |
 | `2026-12-31` | G3 定版、2D 验收与端到端 QA | 主人确认 G3 以本人试听代替 5 人听评、本版先按 2D 过渡形象验收（正式 VRM 1.0 资产顺延标 `[-]`）；修复 AC-11（思考态 `Esc` 打断与旧代次过滤）与 AC-12（静音模式跳过 TTS 并展示气泡/表情）；隔离 Electron 端到端验证通过 AC-03/05/06/11/12/13/16/17，Kokoro 39 并发峰值内存 4675.2 MB ≤ 8 GB，G3 正式打 `[x]`。仅剩真人语音（AC-08/10）待实测后签字。 |
 | `2026-12-31` | `v2.13.0` QA 签字与发布 | 主人明确签字放行 `v2.13.0`；更新 [`02-test-cases.md`](iterations/v2.13.0/02-test-cases.md) 并新增 [`03-release.md`](iterations/v2.13.0/03-release.md)，QA 与 Release 正式打 `[x]`，提交发布变更并创建本地附注 Git Tag `v2.13.0`（未推送远端）。 |
+| `2026-12-31` | `v2.13.1` 启动 | 正式启动 `v2.13.1` 聪明底座：锁定决策 D20–D22，更新 [`00-plan.md`](iterations/v2.13.1/00-plan.md)、[`01-prd.md`](iterations/v2.13.1/01-prd.md) 与 [`product-and-tech-design.md`](product-and-tech-design.md)，Plan 与 PRD 打 `[x]`，开始实施纯函数模块与门禁 G9。 |
+| `2026-12-31` | `v2.13.1` 门禁 G9 通过 | 完成 `electron/brain/` 纯函数模块及 16 项新增单测（`npm test` 77/77），建立固定题库 `scripts/gates/g9-brain/` 并通过 G9-1～G9-4 双模型实测（产出 [`gate-report.md`](iterations/v2.13.1/gate-report.md)），G9 正式打 `[x]`。 |
+| `2026-12-31` | `v2.13.1` 开发与 E2E QA 完成 | 修正 `intent.js`/`honestyGuard.js`/`timerManager.js` 3 处边界问题并复核 G9-4 无回退（64/64 命中、0 误拦）；完成 `continuation.js`、`timerManager.js`、`remoteLlm.js`、`memoryDb.js`、`aiWorker.mjs`、`aiBridge.js`、`main.js`、`LlmSettingsView.vue` 全量集成。`npm test` 81/81、`npm run build` 通过，双模式隔离 Electron E2E（模拟 API + 本地 Qwen3-4B）全套退出码 0，AC-11 播前零泄露、AC-16 15 轮后准确召回火锅、峰值内存 1544.8 MB / 4731.6 MB。产出 [`02-test-cases.md`](iterations/v2.13.1/02-test-cases.md)，Dev 打 `[x]`，QA 保持 `[ ]` 待人工抽检与签字（未写 `03-release.md`、未打 Tag）。 |
+| `2026-12-31` | `v2.13.1` QA 签字与发布 | 主人明确签字放行 `v2.13.1`；更新 [`02-test-cases.md`](iterations/v2.13.1/02-test-cases.md) 并新增 [`03-release.md`](iterations/v2.13.1/03-release.md)，QA 与 Release 正式打 `[x]`，提交发布变更并创建本地附注 Git Tag `v2.13.1`（未推送远端）。 |

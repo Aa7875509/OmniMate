@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const http = require('http')
-const { createRemoteSession, extractJsonBody, streamChat } = require('./remoteLlm')
+const { completePrompt, createRemoteSession, extractJsonBody, streamChat } = require('./remoteLlm')
 
 const KEY = 'sk-secret'
 
@@ -114,4 +114,19 @@ test('远程会话携带历史、去掉围栏，失败时不污染历史', async
 test('extractJsonBody 去掉 Markdown 围栏', () => {
   assert.equal(extractJsonBody('```json\n{"text":"好"}\n```'), '{"text":"好"}')
   assert.equal(extractJsonBody('你好'), '你好')
+})
+
+test('completePrompt 执行单次补全且支持超时与取消', async (t) => {
+  const { config, seen } = await serve(t, (res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ choices: [{ message: { content: '{"action":"clock","arg":""}' } }] }))
+  })
+  const out = await completePrompt({
+    config,
+    fetchImpl: fetch,
+    messages: [{ role: 'user', content: '现在几点' }],
+    timeoutMs: 3000,
+  })
+  assert.equal(out, '{"action":"clock","arg":""}')
+  assert.equal(seen.length, 1)
 })

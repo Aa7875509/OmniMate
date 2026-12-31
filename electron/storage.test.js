@@ -205,6 +205,8 @@ test('memoryDb Schema v1 字段级密文落盘、跨重启恢复最近 10 轮并
     assert.equal(recent.length, 29)
     assert.equal(db.countConversations(daughterId), 29)
     assert.equal(recent.some((r) => r.content.includes('草莓')), true)
+    assert.equal(typeof db.getLastConversationTime(daughterId), 'number')
+    assert.ok(db.getLastConversationTime(daughterId) > 0)
 
     const shortTerm = db.getShortTermHistory(daughterId, 10)
     assert.equal(shortTerm.length, 20)
@@ -225,6 +227,7 @@ test('memoryDb Schema v1 字段级密文落盘、跨重启恢复最近 10 轮并
     const cleared = db.clearConversations(daughterId)
     assert.equal(cleared.deleted, 29)
     assert.equal(db.countConversations(daughterId), 0)
+    assert.equal(db.getLastConversationTime(daughterId), null)
     assert.deepEqual(db.listRecentConversations(daughterId, 50), [])
     assert.deepEqual(db.getShortTermHistory(daughterId, 10), [])
   } finally {
